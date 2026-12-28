@@ -10,5 +10,8 @@
     "typecheck": "npm run prisma:generate && tsc -p tsconfig.json --noEmit",
     "test": "npm run prisma:generate && vitest run --config vitest.config.mts",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma"
+  },
+  "dependencies": {
+    "resend": "^6.51.2"
   }
 }

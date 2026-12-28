@@ -40,6 +40,7 @@ export interface ApiClient {
   updateProfile: (name: string) => Promise<ApiUser>;
   requestPasswordReset: (email: string) => Promise<{ status: 'ok' }>;
   resetPassword: (token: string, password: string) => Promise<{ status: 'ok' }>;
+  verifyEmail: (token: string) => Promise<{ status: 'ok' }>;
   setAccessToken: (token: string | null) => void;
   clearAccessToken: () => void;
 }
@@ -232,6 +233,14 @@ export function createApiClient({
     });
   }
 
+  async function verifyEmail(token: string): Promise<{ status: 'ok' }> {
+    return request<{ status: 'ok' }>('/auth/verify-email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+  }
+
   return {
     request,
     register,
@@ -242,6 +251,7 @@ export function createApiClient({
     updateProfile,
     requestPasswordReset,
     resetPassword,
+    verifyEmail,
     setAccessToken(token) {
       accessToken = token;
     },

@@ -49,9 +49,12 @@ export class AuthService {
   async register(dto: RegisterDto): Promise<AuthResponse> {
     const email = normalizeEmail(dto.email);
     const passwordHash = await this.passwordService.hash(dto.password);
+    const verificationToken = randomBytes(32).toString('base64url');
+    const verificationTokenHash = this.hashResetToken(verificationToken);
 
     let user: AuthUser;
     let session: { refreshToken: string };
+    let emailVerificationTokenId: string;
     try {
       const result = await this.prisma.$transaction(async (transaction) => {
         const createdUser = await transaction.user.create({
@@ -73,10 +76,24 @@ export class AuthService {
             transaction,
             createdUser.id,
           );
-        return { user: createdUser, session: createdSession };
+        const createdVerificationToken =
+          await transaction.emailVerificationToken.create({
+            data: {
+              userId: createdUser.id,
+              tokenHash: verificationTokenHash,
+              expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            },
+            select: { id: true },
+          });
+        return {
+          user: createdUser,
+          session: createdSession,
+          emailVerificationTokenId: createdVerificationToken.id,
+        };
       });
       user = result.user;
       session = result.session;
+      emailVerificationTokenId = result.emailVerificationTokenId;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -90,6 +107,14 @@ export class AuthService {
     }
 
     const accessToken = await this.tokenService.signAccessToken(user);
+    await this.deliverEmail('verification', () =>
+      this.emailService.sendVerification(
+        user.email,
+        user.name,
+        this.createVerificationUrl(verificationToken),
+        emailVerificationTokenId,
+      ),
+    );
     return {
       accessToken,
       refreshToken: session.refreshToken,
@@ -188,30 +213,108 @@ export class AuthService {
     if (user) {
       const token = randomBytes(32).toString('base64url');
       const tokenHash = this.hashResetToken(token);
-      await this.prisma.passwordResetToken.updateMany({
-        where: { userId: user.id, usedAt: null },
-        data: { usedAt: new Date() },
-      });
-      await this.prisma.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash,
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-        },
+      const now = new Date();
+      const resetToken = await this.prisma.$transaction(async (transaction) => {
+        return transaction.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash,
+            expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
+          },
+          select: { id: true },
+        });
       });
       const resetBaseUrl = this.configService.get('PASSWORD_RESET_URL', {
         infer: true,
       });
-      const resetUrl = `${resetBaseUrl}?token=${encodeURIComponent(token)}`;
-      try {
-        await this.emailService.sendPasswordReset(normalizedEmail, resetUrl);
-      } catch (error) {
-        this.logger.error(
-          'Password reset email delivery failed',
-          error instanceof Error ? error.stack : String(error),
-        );
+      const resetUrl = new URL(resetBaseUrl);
+      resetUrl.searchParams.delete('token');
+      resetUrl.searchParams.delete('verifyEmailToken');
+      resetUrl.hash = new URLSearchParams({ token }).toString();
+      const delivered = await this.deliverEmail('password_reset', () =>
+        this.emailService.sendPasswordReset(
+          normalizedEmail,
+          resetUrl.toString(),
+          resetToken.id,
+        ),
+      );
+      if (delivered) {
+        await this.prisma.passwordResetToken.updateMany({
+          where: {
+            userId: user.id,
+            id: { not: resetToken.id },
+            usedAt: null,
+          },
+          data: { usedAt: new Date() },
+        });
       }
     }
+    return { status: 'ok' };
+  }
+
+  async resendVerificationEmail(
+    email: string,
+  ): Promise<{ status: 'ok' }> {
+    const normalizedEmail = normalizeEmail(email);
+    const user = await this.prisma.user.findUnique({
+      where: { normalizedEmail },
+      select: { id: true, email: true, name: true, emailVerifiedAt: true },
+    });
+    if (user && !user.emailVerifiedAt) {
+      await this.issueEmailVerification(user.id, user.email, user.name);
+    }
+    return { status: 'ok' };
+  }
+
+  async verifyEmail(token: string): Promise<{ status: 'ok' }> {
+    const now = new Date();
+    const verificationToken = await this.prisma.emailVerificationToken.findUnique({
+      where: { tokenHash: this.hashResetToken(token) },
+      select: {
+        id: true,
+        userId: true,
+        expiresAt: true,
+        usedAt: true,
+        user: { select: { emailVerifiedAt: true } },
+      },
+    });
+    if (!verificationToken) {
+      throw new BadRequestException('Verification token is invalid or expired');
+    }
+    if (verificationToken.usedAt) {
+      if (verificationToken.user.emailVerifiedAt) {
+        return { status: 'ok' };
+      }
+      throw new BadRequestException('Verification token is invalid or expired');
+    }
+    if (verificationToken.expiresAt <= now) {
+      throw new BadRequestException('Verification token is invalid or expired');
+    }
+
+    await this.prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.emailVerificationToken.updateMany({
+        where: {
+          id: verificationToken.id,
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) {
+        const user = await transaction.user.findUnique({
+          where: { id: verificationToken.userId },
+          select: { emailVerifiedAt: true },
+        });
+        if (user?.emailVerifiedAt) {
+          return;
+        }
+        throw new BadRequestException('Verification token is invalid or expired');
+      }
+      await transaction.user.update({
+        where: { id: verificationToken.userId },
+        data: { emailVerifiedAt: now },
+      });
+    });
     return { status: 'ok' };
   }
 
@@ -231,7 +334,7 @@ export class AuthService {
     }
 
     const passwordHash = await this.passwordService.hash(password);
-    await this.prisma.$transaction(async (transaction) => {
+    const updatedUser = await this.prisma.$transaction(async (transaction) => {
       const consumed = await transaction.passwordResetToken.updateMany({
         where: {
           id: resetToken.id,
@@ -243,17 +346,99 @@ export class AuthService {
       if (consumed.count !== 1) {
         throw new BadRequestException('Reset token is invalid or expired');
       }
+      await transaction.passwordResetToken.updateMany({
+        where: { userId: resetToken.userId, usedAt: null },
+        data: { usedAt: now },
+      });
 
-      await transaction.user.update({
+      const user = await transaction.user.update({
         where: { id: resetToken.userId },
         data: { passwordHash },
+        select: { email: true, name: true },
       });
       await transaction.authSession.updateMany({
         where: { userId: resetToken.userId, revokedAt: null },
         data: { revokedAt: now },
       });
+      return user;
     });
+    await this.deliverEmail('password_changed', () =>
+      this.emailService.sendPasswordChanged(
+        updatedUser.email,
+        updatedUser.name,
+        resetToken.id,
+      ),
+    );
     return { status: 'ok' };
+  }
+
+  private async issueEmailVerification(
+    userId: string,
+    email: string,
+    name: string,
+  ): Promise<void> {
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = this.hashResetToken(token);
+    const now = new Date();
+    const verificationToken = await this.prisma.$transaction(
+      async (transaction) => {
+        return transaction.emailVerificationToken.create({
+          data: {
+            userId,
+            tokenHash,
+            expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+          },
+          select: { id: true },
+        });
+      },
+    );
+    const delivered = await this.deliverEmail('verification', () =>
+      this.emailService.sendVerification(
+        email,
+        name,
+        this.createVerificationUrl(token),
+        verificationToken.id,
+      ),
+    );
+    if (delivered) {
+      await this.prisma.emailVerificationToken.updateMany({
+        where: {
+          userId,
+          id: { not: verificationToken.id },
+          usedAt: null,
+        },
+        data: { usedAt: new Date() },
+      });
+    }
+  }
+
+  private createVerificationUrl(token: string): string {
+    const verificationUrl = new URL(
+      this.configService.get('PASSWORD_RESET_URL', { infer: true }),
+    );
+    verificationUrl.searchParams.delete('token');
+    verificationUrl.hash = new URLSearchParams({
+      verifyEmailToken: token,
+    }).toString();
+    return verificationUrl.toString();
+  }
+
+  private async deliverEmail(
+    event: 'verification' | 'password_reset' | 'password_changed',
+    send: () => Promise<void>,
+  ): Promise<boolean> {
+    try {
+      await send();
+      return true;
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) {
+        throw error;
+      }
+      this.logger.warn(
+        JSON.stringify({ event: 'auth.email_delivery_deferred', template: event }),
+      );
+      return false;
+    }
   }
 
   private async issueForUser(user: AuthUser): Promise<AuthResponse> {

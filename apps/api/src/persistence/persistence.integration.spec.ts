@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { Resend } from 'resend';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthModule } from '../auth/auth.module';
@@ -64,6 +65,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
       });
       moduleBuilder.overrideGuard(ThrottlerGuard).useValue({
         canActivate: () => true,
+      });
+      moduleBuilder.overrideProvider(Resend).useValue({
+        emails: {
+          send: async () => ({ data: { id: 'mock-email-id' }, error: null }),
+        },
       });
       const module = await moduleBuilder.compile();
 

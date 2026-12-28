@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
 import { createHash } from 'node:crypto';
+import { Resend } from 'resend';
 import {
   afterAll,
   beforeAll,
@@ -66,6 +67,15 @@ describe.skipIf(!process.env.DATABASE_URL)(
       })
         .overrideGuard(ThrottlerGuard)
         .useValue({ canActivate: () => true })
+        .overrideProvider(Resend)
+        .useValue({
+          emails: {
+            send: vi.fn(async () => ({
+              data: { id: 'mock-email-id' },
+              error: null,
+            })),
+          },
+        })
         .compile();
 
       app = module.createNestApplication();

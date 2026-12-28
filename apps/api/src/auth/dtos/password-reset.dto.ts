@@ -15,3 +15,15 @@ export class ResetPasswordDto {
   @Length(12, 128)
   password!: string;
 }
+
+export class VerifyEmailDto {
+  @IsString()
+  @Length(32, 256)
+  token!: string;
+}
+
+export class ResendVerificationDto {
+  @IsEmail()
+  @Length(3, 254)
+  email!: string;
+}

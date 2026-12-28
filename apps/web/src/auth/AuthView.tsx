@@ -1,14 +1,22 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
 import { apiClient, ApiError } from '../api/client';
 import { useAuth } from './AuthContext';
 
 export default function AuthView() {
-  const { register, login } = useAuth();
+  const { register, login, status } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [screen, setScreen] = useState<'auth' | 'forgot' | 'reset'>(
-    () => (new URLSearchParams(window.location.search).get('token') ? 'reset' : 'auth'),
+  const [screen, setScreen] = useState<'auth' | 'forgot' | 'reset' | 'verify'>(
+    () => {
+      const params = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      return params.has('verifyEmailToken') || hashParams.has('verifyEmailToken')
+        ? 'verify'
+        : params.has('token') || hashParams.has('token')
+          ? 'reset'
+          : 'auth';
+    },
   );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,10 +25,39 @@ export default function AuthView() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [resetToken] = useState(
-    () => new URLSearchParams(window.location.search).get('token') ?? '',
+  const [resetToken] = useState(() => {
+    const queryToken = new URLSearchParams(window.location.search).get('token');
+    const hashToken = new URLSearchParams(
+      window.location.hash.slice(1),
+    ).get('token');
+    return queryToken ?? hashToken ?? '';
+  });
+  const [verificationToken] = useState(
+    () => {
+      const queryToken = new URLSearchParams(window.location.search).get(
+        'verifyEmailToken',
+      );
+      const hashToken = new URLSearchParams(
+        window.location.hash.replace(/^#/, ''),
+      ).get('verifyEmailToken');
+      return queryToken ?? hashToken ?? '';
+    },
   );
   const googleError = new URLSearchParams(window.location.search).get('error');
+
+  useEffect(() => {
+    if (verificationToken || resetToken) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('token');
+      url.searchParams.delete('verifyEmailToken');
+      url.hash = '';
+      window.history.replaceState(
+        {},
+        '',
+        `${url.pathname}${url.search}`,
+      );
+    }
+  }, [resetToken, verificationToken]);
 
   const startGoogleLogin = () => {
     const apiBaseUrl =
@@ -62,6 +99,23 @@ export default function AuthView() {
     }
   };
 
+  const verifyEmail = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await apiClient.verifyEmail(verificationToken);
+      setMessage('Email verified. You can now sign in.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Email verification could not be completed. Try again later.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <main className="appShell authScreen">
       <header className="topbar">
@@ -72,7 +126,7 @@ export default function AuthView() {
       <div className="authLayout">
         <section className="authIntro">
           <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
-          <h1>{screen === 'forgot' ? 'Recover your account.' : screen === 'reset' ? 'Choose a new password.' : mode === 'login' ? 'Welcome back.' : 'Create your workspace.'}</h1>
+          <h1>{screen === 'verify' ? 'Verify your email address.' : screen === 'forgot' ? 'Recover your account.' : screen === 'reset' ? 'Choose a new password.' : mode === 'login' ? 'Welcome back.' : 'Create your workspace.'}</h1>
           <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
         </section>
         <section className="panel authCard">
@@ -92,7 +146,7 @@ export default function AuthView() {
               Register
             </button>
           </div>}
-          <form className="authForm" onSubmit={submit}>
+          {screen !== 'verify' && <form className="authForm" onSubmit={submit}>
             {screen === 'auth' && mode === 'register' && (
               <label className="fieldLabel">
                 NAME
@@ -105,7 +159,7 @@ export default function AuthView() {
                 />
               </label>
             )}
-            {screen !== 'reset' && (
+            {(screen === 'auth' || screen === 'forgot') && (
               <label className="fieldLabel">
                 EMAIL
                 <input
@@ -152,7 +206,43 @@ export default function AuthView() {
               {busy ? 'Please wait…' : screen === 'forgot' ? 'Send reset link' : screen === 'reset' ? 'Reset password' : mode === 'login' ? 'Continue' : 'Create account'}
             </button>
             {screen !== 'auth' && <button className="forgotLink" type="button" onClick={() => { setScreen('auth'); setError(''); setMessage(''); }}>Back to email login</button>}
-          </form>
+          </form>}
+          {screen === 'verify' && (
+            <div className="authForm" role="status" aria-live="polite">
+              {message ? (
+                <div className="authMessage">{message}</div>
+              ) : error ? (
+                <div className="authError">{error}</div>
+              ) : (
+                <div className="authHint">Confirm this address to finish verifying your Borex account.</div>
+              )}
+              {!message && (
+                <button
+                  className="primaryButton authSubmit"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void verifyEmail()}
+                >
+                  {busy ? 'Please wait…' : 'Verify email address'}
+                </button>
+              )}
+              <button
+                className="forgotLink"
+                type="button"
+                onClick={() => {
+                  if (status === 'authenticated') {
+                    window.location.reload();
+                  } else {
+                    setScreen('auth');
+                    setError('');
+                    setMessage('');
+                  }
+                }}
+              >
+                {status === 'authenticated' ? 'Return to Borex' : 'Continue to sign in'}
+              </button>
+            </div>
+          )}
             {screen === 'auth' && (
               <>
                 <div className="authDivider">or</div>

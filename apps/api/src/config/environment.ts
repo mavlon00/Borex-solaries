@@ -24,9 +24,9 @@ export interface EnvironmentVariables {
   PAYSTACK_CALLBACK_URL?: string;
   PAYSTACK_WEBHOOK_SECRET?: string;
   FRONTEND_URL?: string;
-  RESEND_API_KEY?: string;
-  EMAIL_FROM?: string;
-  PASSWORD_RESET_URL?: string;
+  RESEND_API_KEY: string;
+  EMAIL_FROM: string;
+  PASSWORD_RESET_URL: string;
 }
 
 export class EnvironmentValidationError extends Error {
@@ -115,6 +115,53 @@ function parseOptionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0
     ? value.trim()
     : undefined;
+}
+
+function parseRequiredString(value: unknown, name: string): string {
+  const parsed = parseOptionalString(value);
+  if (!parsed) {
+    throw new EnvironmentValidationError(`${name} is required`);
+  }
+  return parsed;
+}
+
+function parseEmailFrom(value: unknown): string {
+  const sender = parseRequiredString(value, 'EMAIL_FROM');
+  const address = sender.match(/<([^<>]+)>/)?.[1] ?? sender;
+  if (
+    /[\r\n]/.test(sender) ||
+    !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address)
+  ) {
+    throw new EnvironmentValidationError(
+      'EMAIL_FROM must contain a valid sender email address',
+    );
+  }
+  return sender;
+}
+
+function parseHttpUrl(
+  value: unknown,
+  name: string,
+  nodeEnv: EnvironmentName,
+): string {
+  const parsed = parseRequiredString(value, name);
+  try {
+    const url = new URL(parsed);
+    if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      (nodeEnv === 'production' && url.protocol !== 'https:')
+    ) {
+      throw new EnvironmentValidationError(
+        `${name} must be an HTTPS URL in production`,
+      );
+    }
+  } catch (error) {
+    if (error instanceof EnvironmentValidationError) {
+      throw error;
+    }
+    throw new EnvironmentValidationError(`${name} must be a valid HTTP(S) URL`);
+  }
+  return parsed;
 }
 
 function parsePositiveInteger(
@@ -243,8 +290,12 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     PAYSTACK_CALLBACK_URL: parseOptionalString(config.PAYSTACK_CALLBACK_URL),
     PAYSTACK_WEBHOOK_SECRET: parseOptionalString(config.PAYSTACK_WEBHOOK_SECRET),
     FRONTEND_URL: parseOptionalString(config.FRONTEND_URL),
-    RESEND_API_KEY: parseOptionalString(config.RESEND_API_KEY),
-    EMAIL_FROM: parseOptionalString(config.EMAIL_FROM),
-    PASSWORD_RESET_URL: parseOptionalString(config.PASSWORD_RESET_URL),
+    RESEND_API_KEY: parseRequiredString(config.RESEND_API_KEY, 'RESEND_API_KEY'),
+    EMAIL_FROM: parseEmailFrom(config.EMAIL_FROM),
+    PASSWORD_RESET_URL: parseHttpUrl(
+      config.PASSWORD_RESET_URL,
+      'PASSWORD_RESET_URL',
+      nodeEnv,
+    ),
   };
 }

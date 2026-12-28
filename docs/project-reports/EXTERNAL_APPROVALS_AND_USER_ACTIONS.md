@@ -25,13 +25,13 @@
 
 ## Email
 
-Email delivery is explicitly deferred. Password-reset and email-service architecture remain preserved.
-
 - **Need:** Resend credentials and sender-domain verification.
+- **Where:** Resend dashboard and Render environment.
 - **Required values:** `RESEND_API_KEY`, `EMAIL_FROM`, `PASSWORD_RESET_URL`.
-- **Missing:** Domain, DNS records, and provider credentials.
-- **Blocks password-reset delivery:** Yes.
-- **Blocks core account access:** No for already-created accounts and existing reset architecture.
+- **Features:** Account email verification, password resets, and password-change notifications.
+- **Missing:** Production credentials and sender-domain DNS verification.
+- **Blocks email delivery:** Yes until the values and verified sender domain are configured.
+- **Blocks core account access:** No; existing registration and login contracts remain available.
 
 ## Legal
 

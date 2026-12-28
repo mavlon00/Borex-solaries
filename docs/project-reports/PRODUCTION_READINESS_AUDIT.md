@@ -126,7 +126,7 @@ Required environment variables:
 - `PVGIS_TIMEOUT_MS`
 - `PVGIS_CACHE_TTL_SECONDS`
 - `PVGIS_MAX_RETRIES`
-- `RESEND_API_KEY`, `EMAIL_FROM`, and `PASSWORD_RESET_URL` if email reset is required
+- `RESEND_API_KEY`, `EMAIL_FROM`, and `PASSWORD_RESET_URL` (required by API startup for transactional authentication email)
 
 Health check:
 

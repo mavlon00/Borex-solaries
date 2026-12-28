@@ -110,7 +110,7 @@ describe('createApiClient', () => {
     );
   });
 
-  it('posts forgot-password and reset-password requests with CSRF protection', async () => {
+  it('posts auth recovery and verification requests with CSRF protection', async () => {
     const requests: Array<{ url: string; method: string; body: string }> = [];
     const fetchImpl = vi.fn(async (
       input: string | URL | Request,
@@ -134,8 +134,9 @@ describe('createApiClient', () => {
 
     await client.requestPasswordReset('USER@example.com');
     await client.resetPassword('reset-token', 'correct-horse-battery');
+    await client.verifyEmail('verification-token');
 
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
     expect(requests[0].url.endsWith('/auth/forgot-password')).toBe(true);
     expect(JSON.parse(requests[0].body)).toEqual({
       email: 'USER@example.com',
@@ -144,6 +145,10 @@ describe('createApiClient', () => {
     expect(JSON.parse(requests[1].body)).toEqual({
       token: 'reset-token',
       password: 'correct-horse-battery',
+    });
+    expect(requests[2].url.endsWith('/auth/verify-email')).toBe(true);
+    expect(JSON.parse(requests[2].body)).toEqual({
+      token: 'verification-token',
     });
   });
 });

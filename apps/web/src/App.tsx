@@ -147,6 +147,20 @@ function readProjects(userId: string): Project[] {
 
 function App() {
   const { status } = useAuth();
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const hasAuthActionToken =
+    searchParams.has('token') ||
+    searchParams.has('verifyEmailToken') ||
+    hashParams.has('token') ||
+    hashParams.has('verifyEmailToken');
+  if (hasAuthActionToken) {
+    return (
+      <Suspense fallback={<div className="splash-screen">Loading...</div>}>
+        <AuthView />
+      </Suspense>
+    );
+  }
   if (status === 'restoring') {
     return (
       <main className="appShell authScreen">

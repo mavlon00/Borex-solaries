@@ -155,13 +155,13 @@ Existing authentication, project, appliance, calculation, and subscription endpo
 
 ## Email provider configuration
 
-Password recovery uses the Resend HTTP API. Configure:
+Transactional authentication email uses the official Resend Node.js SDK. Configure:
 
 - `RESEND_API_KEY` — Resend API key.
 - `EMAIL_FROM` — verified sender, for example `Borex Solaris <noreply@example.com>`.
-- `PASSWORD_RESET_URL` — frontend reset URL, for example `https://app.example.com`.
+- `PASSWORD_RESET_URL` — frontend auth landing URL, for example `https://app.example.com`.
 
-The API does not claim email was sent when these values are missing; it returns a service-unavailable response. No email provider credentials are stored in source control.
+The API validates all three values at startup. Production requires an HTTPS landing URL. Verification and password-reset links carry their tokens in URL fragments, which are not sent to the frontend host; the frontend removes them from browser history before use. Email sends use idempotency keys and bounded retries. Delivery failures are logged without recipient addresses, tokens, or provider response bodies and do not expose account existence through the authentication endpoints.
 
 ## Tests and actual results
 
@@ -189,12 +189,11 @@ The 15 skipped tests are the existing PostgreSQL integration suites. They are sk
 - Live Resend delivery could not be tested because provider credentials were not configured.
 - Browser UI automation was not available in this environment.
 - The existing catalogue has no reliable power-factor values, so no power-factor field is presented.
-- Notification delivery is intentionally unavailable because no notification backend exists.
 - Existing project appliance snapshots are restored from the latest calculation snapshot. A project with no calculation snapshot has no restored appliance list.
 
 ## Outstanding issues
 
-- Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `PASSWORD_RESET_URL` in the deployment environment before enabling live password recovery.
+- Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `PASSWORD_RESET_URL` in the deployment environment before enabling live transactional authentication email.
 - Run PostgreSQL integration tests against a dedicated test database before production release.
 - Perform a browser-level pass for password visibility, note autosave, project editing, and responsive navigation.
 - Add verified appliance power-factor and model data only when manufacturer-approved specifications are available.

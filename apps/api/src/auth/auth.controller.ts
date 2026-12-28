@@ -24,7 +24,12 @@ import { EnvironmentVariables } from '../config/environment';
 import { AuthService, AuthUser } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dtos/login.dto';
-import { ForgotPasswordDto, ResetPasswordDto } from './dtos/password-reset.dto';
+import {
+  ForgotPasswordDto,
+  ResendVerificationDto,
+  ResetPasswordDto,
+  VerifyEmailDto,
+} from './dtos/password-reset.dto';
 import { RegisterDto } from './dtos/register.dto';
 import { UpdateProfileDto } from './dtos/update-profile.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -147,6 +152,24 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   resetPassword(@Body() dto: ResetPasswordDto): Promise<{ status: 'ok' }> {
     return this.authService.resetPassword(dto.token, dto.password);
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  verifyEmail(@Body() dto: VerifyEmailDto): Promise<{ status: 'ok' }> {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  resendVerification(
+    @Body() dto: ResendVerificationDto,
+  ): Promise<{ status: 'ok' }> {
+    return this.authService.resendVerificationEmail(dto.email);
   }
 
   @Post('refresh')
