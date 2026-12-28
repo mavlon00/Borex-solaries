@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model BackendHealth {
+  id        Int      @id @default(1)
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id                  String                 @id @default(uuid())
+  email               String                 @unique
+  normalizedEmail     String                 @unique
+  name                String
+  passwordHash        String
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  sessions            AuthSession[]
+  applianceConfigs    ApplianceConfiguration[]
+  savedProjects       SavedProject[]
+  calculationSnapshots CalculationSnapshot[]
+  engineeringCalculations EngineeringCalculation[]
+  notes               Note[]
+  passwordResetTokens PasswordResetToken[]
+  subscription        Subscription?
+  role                UserRole               @default(USER)
+
+  @@index([createdAt])
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum EngineeringComponentCategory {
+  INVERTER
+  BATTERY
+  PANEL
+  CONTROLLER
+}
+
+enum EngineeringVerificationStatus {
+  VERIFIED
+  PROVISIONAL
+  MISSING
+  REJECTED
+  EXPIRED
+}
+
+model EngineeringComponent {
+  id                 String                       @id @default(uuid())
+  category           EngineeringComponentCategory
+  modelKey           String
+  manufacturer       String
+  model              String
+  regionalVariant    String?
+  specification      Json
+  fieldSources       Json
+  sourceReferences   Json
+  limitations        Json
+  verificationStatus EngineeringVerificationStatus
+  verificationDate   DateTime?
+  reviewer           String?
+  catalogueVersion   String
+  effectiveFrom      DateTime                     @default(now())
+  deprecatedAt       DateTime?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+
+  @@unique([category, modelKey, catalogueVersion])
+  @@index([category, verificationStatus, catalogueVersion])
+}
+
+model EngineeringCatalogueSnapshot {
+  id        String   @id @default(uuid())
+  version   String   @unique
+  components Json
+  createdBy String
+  createdAt DateTime @default(now())
+}
+
+model SolarResourceCache {
+  id               String   @id @default(uuid())
+  provider         String
+  latitude         Float
+  longitude        Float
+  datasetVersion   String
+  configurationKey String
+  normalized       Json
+  sourceMetadata   Json
+  fetchedAt        DateTime
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([provider, latitude, longitude, configurationKey])
+  @@index([provider, expiresAt])
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  userId    String
+  localId   String
+  title     String
+  content   String
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, localId])
+  @@index([userId, updatedAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+model Subscription {
+  id               String             @id @default(uuid())
+  userId           String             @unique
+  status           SubscriptionStatus
+  currency         String             @default("NGN")
+  monthlyPriceKobo Int                @default(500000)
+  trialStartedAt   DateTime?
+  trialEndsAt      DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  canceledAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, currentPeriodEnd])
+}
+
+model AuthSession {
+  id               String    @id @default(uuid())
+  userId           String
+  familyId         String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  replacedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+enum UsagePeriod {
+  Day
+  Night
+  Both
+}
+
+model ApplianceConfiguration {
+  id            String      @id @default(uuid())
+  userId        String
+  localId       String
+  name          String
+  category      String
+  watts         Float
+  qty           Int
+  hours         Float
+  daytimeHours  Float
+  nighttimeHours Float
+  period        UsagePeriod
+  critical      Boolean
+  surge         Float
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, localId])
+  @@index([userId, updatedAt])
+}
+
+model SavedProject {
+  id         String                @id @default(uuid())
+  userId     String
+  localId    String
+  name       String
+  connected  Float
+  daily      Float
+  version    Int                   @default(1)
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calculations CalculationSnapshot[]
+  engineeringCalculations EngineeringCalculation[]
+
+  @@unique([userId, localId])
+  @@index([userId, updatedAt])
+}
+
+model EngineeringCalculation {
+  id                 String       @id @default(uuid())
+  userId             String
+  projectId          String?
+  localId            String
+  name               String
+  inputs             Json
+  result             Json
+  componentSnapshot Json?
+  methodologyVersion String
+  catalogueVersion   String
+  solarResourceReference String?
+  status             String
+  version            Int          @default(1)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project            SavedProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, localId])
+  @@index([userId, updatedAt])
+  @@index([projectId])
+}
+
+model CalculationSnapshot {
+  id                 String       @id @default(uuid())
+  userId             String
+  projectId          String?
+  localId            String?
+  name               String
+  inputs             Json
+  result             Json
+  methodologyVersion String
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project            SavedProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, localId])
+  @@index([userId, createdAt])
+  @@index([projectId])
+}

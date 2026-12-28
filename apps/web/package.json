@@ -1,0 +1,14 @@
+{
+  "name": "@borex/web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --pretty false",
+    "test": "vitest run --config vitest.config.ts",
+    "test:e2e": "playwright test",
+    "preview": "vite preview"
+  }
+}

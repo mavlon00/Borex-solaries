@@ -1,0 +1,14 @@
+{
+  "name": "@borex/api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "scripts": {
+    "start:dev": "npm run build && node dist/apps/api/src/main.js",
+    "start": "npm run build && node dist/apps/api/src/main.js",
+    "build": "npm run prisma:generate && tsc -p tsconfig.build.json",
+    "typecheck": "npm run prisma:generate && tsc -p tsconfig.json --noEmit",
+    "test": "npm run prisma:generate && vitest run --config vitest.config.mts",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma"
+  }
+}

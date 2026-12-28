@@ -1,0 +1,10 @@
+{
+  "name": "@borex/mobile",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "sync": "cd ../.. && npm run build:web && cd apps/mobile && npx cap sync android",
+    "android": "npm run sync && cd android && ./gradlew assembleDebug"
+  }
+}

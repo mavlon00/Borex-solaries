@@ -1,0 +1,234 @@
+export type EnvironmentName = 'development' | 'test' | 'production';
+
+export interface EnvironmentVariables {
+  NODE_ENV: EnvironmentName;
+  PORT: number;
+  DATABASE_URL: string;
+  CORS_ORIGINS: string[];
+  JWT_ACCESS_SECRET: string;
+  ACCESS_TOKEN_TTL_SECONDS: number;
+  REFRESH_TOKEN_TTL_SECONDS: number;
+  COOKIE_SECURE: boolean;
+  COOKIE_SAME_SITE: 'strict' | 'lax' | 'none';
+  COOKIE_DOMAIN?: string;
+  CSRF_SECRET: string;
+  PVGIS_BASE_URL: string;
+  PVGIS_TIMEOUT_MS: number;
+  PVGIS_CACHE_TTL_SECONDS: number;
+  PVGIS_MAX_RETRIES: number;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  PASSWORD_RESET_URL?: string;
+}
+
+export class EnvironmentValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EnvironmentValidationError';
+  }
+}
+
+function parsePort(value: unknown): number {
+  const port = Number(value ?? 3001);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new EnvironmentValidationError('PORT must be an integer between 1 and 65535');
+  }
+  return port;
+}
+
+function parseDatabaseUrl(value: unknown): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new EnvironmentValidationError('DATABASE_URL is required');
+  }
+
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') {
+      throw new EnvironmentValidationError('DATABASE_URL must use PostgreSQL');
+    }
+  } catch (error) {
+    if (error instanceof EnvironmentValidationError) {
+      throw error;
+    }
+    throw new EnvironmentValidationError('DATABASE_URL must be a valid PostgreSQL URL');
+  }
+
+  return value;
+}
+
+function parseSecret(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value.length < 32) {
+    throw new EnvironmentValidationError(
+      `${name} must be at least 32 characters`,
+    );
+  }
+  return value;
+}
+
+function parseTtl(value: unknown, name: string, defaultValue: number): number {
+  const ttl = Number(value ?? defaultValue);
+  if (!Number.isInteger(ttl) || ttl < 60 || ttl > 2_592_000) {
+    throw new EnvironmentValidationError(
+      `${name} must be an integer between 60 and 2592000`,
+    );
+  }
+  return ttl;
+}
+
+function parseBoolean(
+  value: unknown,
+  name: string,
+  defaultValue: boolean,
+): boolean {
+  if (value === undefined) {
+    return defaultValue;
+  }
+  if (value === true || value === 'true') {
+    return true;
+  }
+  if (value === false || value === 'false') {
+    return false;
+  }
+  throw new EnvironmentValidationError(`${name} must be true or false`);
+}
+
+function parseSameSite(value: unknown): 'strict' | 'lax' | 'none' {
+  const sameSite = value ?? 'strict';
+  if (sameSite !== 'strict' && sameSite !== 'lax' && sameSite !== 'none') {
+    throw new EnvironmentValidationError(
+      'COOKIE_SAME_SITE must be strict, lax, or none',
+    );
+  }
+
+  return sameSite;
+}
+
+function parseOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+}
+
+function parsePositiveInteger(
+  value: unknown,
+  name: string,
+  defaultValue: number,
+): number {
+  const parsed = Number(value ?? defaultValue);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new EnvironmentValidationError(
+      `${name} must be a positive integer`,
+    );
+  }
+  return parsed;
+}
+
+function parseCorsOrigins(value: unknown, nodeEnv: EnvironmentName): string[] {
+  const rawOrigins =
+    typeof value === 'string' && value.length > 0
+      ? value
+      : nodeEnv === 'production'
+        ? ''
+        : 'http://localhost:5173';
+
+  if (rawOrigins.length === 0) {
+    throw new EnvironmentValidationError('CORS_ORIGINS is required in production');
+  }
+
+  const origins = rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+
+  if (origins.length === 0) {
+    throw new EnvironmentValidationError('CORS_ORIGINS must contain at least one origin');
+  }
+
+  for (const origin of origins) {
+    try {
+      const url = new URL(origin);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new EnvironmentValidationError('CORS_ORIGINS must contain HTTP(S) URLs');
+      }
+    } catch (error) {
+      if (error instanceof EnvironmentValidationError) {
+        throw error;
+      }
+      throw new EnvironmentValidationError(`Invalid CORS origin: ${origin}`);
+    }
+  }
+
+  return origins;
+}
+
+export function validateEnvironment(config: Record<string, unknown>): EnvironmentVariables {
+  const nodeEnv = config.NODE_ENV ?? 'development';
+  if (nodeEnv !== 'development' && nodeEnv !== 'test' && nodeEnv !== 'production') {
+    throw new EnvironmentValidationError(
+      'NODE_ENV must be development, test, or production',
+    );
+  }
+
+  const cookieSecure = parseBoolean(
+    config.COOKIE_SECURE,
+    'COOKIE_SECURE',
+    nodeEnv === 'production',
+  );
+  const cookieSameSite = parseSameSite(config.COOKIE_SAME_SITE);
+  if (cookieSameSite === 'none' && !cookieSecure) {
+    throw new EnvironmentValidationError(
+      'COOKIE_SECURE must be true when COOKIE_SAME_SITE is none',
+    );
+  }
+
+  const accessSecret = parseSecret(config.JWT_ACCESS_SECRET, 'JWT_ACCESS_SECRET');
+  const csrfSecret = parseSecret(config.CSRF_SECRET, 'CSRF_SECRET');
+
+  const cookieDomain =
+    typeof config.COOKIE_DOMAIN === 'string' && config.COOKIE_DOMAIN.length > 0
+      ? config.COOKIE_DOMAIN
+      : undefined;
+
+  return {
+    NODE_ENV: nodeEnv,
+    PORT: parsePort(config.PORT),
+    DATABASE_URL: parseDatabaseUrl(config.DATABASE_URL),
+    CORS_ORIGINS: parseCorsOrigins(config.CORS_ORIGINS, nodeEnv),
+    JWT_ACCESS_SECRET: accessSecret,
+    ACCESS_TOKEN_TTL_SECONDS: parseTtl(
+      config.ACCESS_TOKEN_TTL_SECONDS,
+      'ACCESS_TOKEN_TTL_SECONDS',
+      900,
+    ),
+    REFRESH_TOKEN_TTL_SECONDS: parseTtl(
+      config.REFRESH_TOKEN_TTL_SECONDS,
+      'REFRESH_TOKEN_TTL_SECONDS',
+      604800,
+    ),
+    COOKIE_SECURE: cookieSecure,
+    COOKIE_SAME_SITE: cookieSameSite,
+    COOKIE_DOMAIN: cookieDomain,
+    CSRF_SECRET: csrfSecret,
+    PVGIS_BASE_URL:
+      parseOptionalString(config.PVGIS_BASE_URL) ??
+      'https://re.jrc.ec.europa.eu/api/v5_3',
+    PVGIS_TIMEOUT_MS: parsePositiveInteger(
+      config.PVGIS_TIMEOUT_MS,
+      'PVGIS_TIMEOUT_MS',
+      10_000,
+    ),
+    PVGIS_CACHE_TTL_SECONDS: parsePositiveInteger(
+      config.PVGIS_CACHE_TTL_SECONDS,
+      'PVGIS_CACHE_TTL_SECONDS',
+      86_400,
+    ),
+    PVGIS_MAX_RETRIES: parsePositiveInteger(
+      config.PVGIS_MAX_RETRIES,
+      'PVGIS_MAX_RETRIES',
+      2,
+    ),
+    RESEND_API_KEY: parseOptionalString(config.RESEND_API_KEY),
+    EMAIL_FROM: parseOptionalString(config.EMAIL_FROM),
+    PASSWORD_RESET_URL: parseOptionalString(config.PASSWORD_RESET_URL),
+  };
+}

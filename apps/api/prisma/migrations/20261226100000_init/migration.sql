@@ -1,0 +1,6 @@
+CREATE TABLE "BackendHealth" (
+    "id" INTEGER NOT NULL DEFAULT 1,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BackendHealth_pkey" PRIMARY KEY ("id")
+);
