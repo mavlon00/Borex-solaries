@@ -24,7 +24,9 @@ The Gradle debug build completed successfully with 62 actionable tasks executed.
 
 ## Device test result
 
-ADB reported the only connected device as `unauthorized`. No on-device install or login/project/calculator/navigation test could be performed.
+ADB installation succeeded on device `TECNO-KM4`. Package `com.borex.solaris` is installed, has version `1.0` and version code `1`, and launched successfully.
+
+No login/project/calculator/navigation/backend communication journey was claimed because the APK still requires a deployed HTTPS API URL and the full on-device journey was not completed.
 
 ## Remaining blocker
 

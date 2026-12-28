@@ -31,6 +31,7 @@ The application has a substantial working software foundation, but production re
 - npm production dependency audit found zero vulnerabilities.
 - Android debug APK build succeeds.
 - The APK is at `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+- The debug APK was installed and launched successfully on the connected TECNO device.
 
 ## What is missing or not verified
 
@@ -65,8 +66,8 @@ The application has a substantial working software foundation, but production re
 ### Mobile
 
 - The APK is a debug APK, not a production-signed release.
-- The physical device was not installed or tested.
-- The device is currently disconnected.
+- The physical device has been installed and launched, but backend/API journeys remain untested.
+- The phone must be configured with the deployed HTTPS API URL for real backend communication.
 - Android app API configuration is not deployed: `VITE_API_BASE_URL` must point to HTTPS in the production APK.
 - `http://127.0.0.1:3001` is invalid for a physical phone because that address is the phone itself.
 - Cleartext HTTP must not be used for production mobile authentication.
@@ -88,7 +89,8 @@ The application has a substantial working software foundation, but production re
 | Production deployment | BLOCKED |
 | Backup/restore | BLOCKED |
 | Android APK build | PASS |
-| Physical Android install/test | BLOCKED |
+| Physical Android install/launch | PASS |
+| Physical Android backend journey | BLOCKED |
 | Overall production readiness | **FAIL** |
 
 ## Render backend deployment
