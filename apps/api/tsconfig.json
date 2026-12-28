@@ -9,9 +9,15 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "resolveJsonModule": true,
-    "types": ["node", "vitest/globals"],
+    "types": ["node"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "../../packages/shared/src/**/*.ts", "vitest.config.mts"],
-  "exclude": ["dist"]
+  "include": ["src/**/*.ts", "../../packages/shared/src/**/*.ts"],
+  "exclude": [
+    "dist",
+    "src/**/*.spec.ts",
+    "src/**/*.test.ts",
+    "src/test",
+    "../../packages/shared/src/**/*.test.ts"
+  ]
 }

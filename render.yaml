@@ -8,7 +8,8 @@ services:
     name: borex-api
     runtime: node
     plan: starter
-    buildCommand: npm ci && npm run backend:prisma:generate && npm run build:api && npm run backend:migrate:deploy
+    buildCommand: npm ci --include=dev && npm run build:api
+    preDeployCommand: npm run backend:migrate:deploy
     startCommand: npm run backend:start
     healthCheckPath: /api/v1/health/ready
     envVars:
