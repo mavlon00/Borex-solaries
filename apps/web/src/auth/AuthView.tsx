@@ -20,6 +20,13 @@ export default function AuthView() {
   const [resetToken] = useState(
     () => new URLSearchParams(window.location.search).get('token') ?? '',
   );
+  const googleError = new URLSearchParams(window.location.search).get('error');
+
+  const startGoogleLogin = () => {
+    const apiBaseUrl =
+      import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3001/api/v1';
+    window.location.assign(`${apiBaseUrl.replace(/\/$/, '')}/auth/google/start`);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -58,13 +65,13 @@ export default function AuthView() {
   return (
     <main className="appShell authScreen">
       <header className="topbar">
-        <div className="brand" aria-label="Borex Solaris">
-          <img className="brandLogo" src="/borex-Asset1.png" alt="Borex Solaris" />
+        <div className="brand" aria-label="Borex">
+          <img className="brandLogo" src="/borex-Asset1.png" alt="Borex" />
         </div>
       </header>
       <div className="authLayout">
         <section className="authIntro">
-          <div className="eyebrow">BOREX SOLARIS · SECURE WORKSPACE</div>
+          <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
           <h1>{screen === 'forgot' ? 'Recover your account.' : screen === 'reset' ? 'Choose a new password.' : mode === 'login' ? 'Welcome back.' : 'Create your workspace.'}</h1>
           <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
         </section>
@@ -146,6 +153,23 @@ export default function AuthView() {
             </button>
             {screen !== 'auth' && <button className="forgotLink" type="button" onClick={() => { setScreen('auth'); setError(''); setMessage(''); }}>Back to email login</button>}
           </form>
+            {screen === 'auth' && (
+              <>
+                <div className="authDivider">or</div>
+                <button
+                  className="googleButton"
+                  type="button"
+                  onClick={startGoogleLogin}
+                >
+                  Continue with Google
+                </button>
+              </>
+            )}
+            {googleError && (
+              <div className="authError">
+                Google sign-in could not be completed. {googleError}
+              </div>
+            )}
         </section>
       </div>
     </main>

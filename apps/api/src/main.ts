@@ -16,7 +16,7 @@ import {
 import { EnvironmentVariables } from './config/environment';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const configService = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
   const logger = new Logger('Bootstrap');
 

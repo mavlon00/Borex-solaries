@@ -38,3 +38,18 @@ export interface SubscriptionEntitlements {
   premium: boolean;
   features: string[];
 }
+
+export interface PaymentInitializeResponse {
+  reference: string;
+  authorizationUrl: string;
+  publicKey: string | null;
+}
+
+export interface PaymentHistoryTransaction {
+  reference: string;
+  amountKobo: number;
+  currency: string;
+  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'ABANDONED';
+  verifiedAt: string | null;
+  createdAt: string;
+}

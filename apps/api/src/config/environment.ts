@@ -16,6 +16,14 @@ export interface EnvironmentVariables {
   PVGIS_TIMEOUT_MS: number;
   PVGIS_CACHE_TTL_SECONDS: number;
   PVGIS_MAX_RETRIES: number;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_CALLBACK_URL?: string;
+  PAYSTACK_SECRET_KEY?: string;
+  PAYSTACK_PUBLIC_KEY?: string;
+  PAYSTACK_CALLBACK_URL?: string;
+  PAYSTACK_WEBHOOK_SECRET?: string;
+  FRONTEND_URL?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   PASSWORD_RESET_URL?: string;
@@ -227,6 +235,14 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
       'PVGIS_MAX_RETRIES',
       2,
     ),
+    GOOGLE_CLIENT_ID: parseOptionalString(config.GOOGLE_CLIENT_ID),
+    GOOGLE_CLIENT_SECRET: parseOptionalString(config.GOOGLE_CLIENT_SECRET),
+    GOOGLE_CALLBACK_URL: parseOptionalString(config.GOOGLE_CALLBACK_URL),
+    PAYSTACK_SECRET_KEY: parseOptionalString(config.PAYSTACK_SECRET_KEY),
+    PAYSTACK_PUBLIC_KEY: parseOptionalString(config.PAYSTACK_PUBLIC_KEY),
+    PAYSTACK_CALLBACK_URL: parseOptionalString(config.PAYSTACK_CALLBACK_URL),
+    PAYSTACK_WEBHOOK_SECRET: parseOptionalString(config.PAYSTACK_WEBHOOK_SECRET),
+    FRONTEND_URL: parseOptionalString(config.FRONTEND_URL),
     RESEND_API_KEY: parseOptionalString(config.RESEND_API_KEY),
     EMAIL_FROM: parseOptionalString(config.EMAIL_FROM),
     PASSWORD_RESET_URL: parseOptionalString(config.PASSWORD_RESET_URL),

@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { PasswordService } from './password.service';
 import { SessionService } from './session.service';
 import { TokenService } from './token.service';
+import { GoogleAuthService } from './google-auth.service';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { TokenService } from './token.service';
     PasswordService,
     SessionService,
     TokenService,
+    GoogleAuthService,
     JwtAuthGuard,
   ],
   exports: [JwtAuthGuard, TokenService],

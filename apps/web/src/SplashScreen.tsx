@@ -46,7 +46,7 @@ export default function SplashScreen({ onFinished }: SplashScreenProps) {
     <div
       className={`splashScreen${exiting ? ' splashScreen--exiting' : ''}`}
       role="status"
-      aria-label="Loading Borex Solaris"
+      aria-label="Loading Borex"
       onTransitionEnd={onFinished}
     >
       <div className="splashGlow" aria-hidden="true" />
@@ -54,7 +54,7 @@ export default function SplashScreen({ onFinished }: SplashScreenProps) {
         ref={logoRef}
         className="splashLogo"
         src="/borex-Asset1.png"
-        alt="Borex Solaris"
+        alt="Borex"
       />
       <div className="splashLoader" aria-hidden="true">
         <span />

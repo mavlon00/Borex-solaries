@@ -31,12 +31,14 @@ import type {
   SubscriptionCurrent,
   SubscriptionEntitlements,
   SubscriptionPlansResponse,
+  PaymentInitializeResponse,
 } from './subscriptions/types';
 const NotesView = lazy(() => import('./notes/NotesView'));
+const LegalViews = lazy(() => import('./legal/LegalViews'));
 const AdvancedSizingPanel = lazy(() => import('./engineering/AdvancedSizingPanel'));
 import { getGreetingForDate } from './greeting';
 
-type View = 'home' | 'projects' | 'estimate' | 'tools' | 'settings' | 'notes';
+type View = 'home' | 'projects' | 'estimate' | 'tools' | 'settings' | 'notes' | 'legal';
 
 const catalogueCategories = [
   'Kitchen',
@@ -270,6 +272,28 @@ function BorexApp() {
   }, [request]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get('reference');
+    if (!reference || params.get('payment') !== 'callback') {
+      return;
+    }
+    setView('settings');
+    void request<unknown>(`/subscriptions/payments/verify/${encodeURIComponent(reference)}`)
+      .then(async () => {
+        const [current, entitlements] = await Promise.all([
+          request<SubscriptionCurrent>('/subscriptions/current'),
+          request<SubscriptionEntitlements>('/subscriptions/entitlements'),
+        ]);
+        setSubscriptionCurrent(current);
+        setSubscriptionEntitlements(entitlements);
+        setNotice('Payment verified. Premium access is active.');
+      })
+      .catch(() => {
+        setNotice('Payment verification failed or is pending. Check billing status.');
+      });
+  }, [request]);
+
+  useEffect(() => {
     setProfileName(user?.name ?? '');
   }, [user?.name]);
 
@@ -359,6 +383,21 @@ function BorexApp() {
       setNotice('Premium cancellation scheduled. Access remains until expiry.');
     } catch {
       setNotice('Premium cancellation could not be completed.');
+    }
+  };
+
+  const startPremiumPayment = async () => {
+    try {
+      const payment = await request<PaymentInitializeResponse>(
+        '/subscriptions/payments/initialize',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+        },
+      );
+      window.location.assign(payment.authorizationUrl);
+    } catch {
+      setNotice('Paystack is unavailable or not configured.');
     }
   };
 
@@ -565,8 +604,8 @@ function BorexApp() {
 
   return <main className="appShell">
     <header className="topbar">
-      <button className="brand" onClick={() => setView('home')} aria-label="Borex Solaris home">
-        <img className="brandLogo" src="/borex-Asset1.png" alt="Borex Solaris" />
+      <button className="brand" onClick={() => setView('home')} aria-label="Borex home">
+        <img className="brandLogo" src="/borex-Asset1.png" alt="Borex" />
       </button>
       <div className="topActions">
         <button className="iconButton" aria-label="Refresh" onClick={() => setNotice('Dashboard values are up to date.')}><RefreshCw size={19}/></button>
@@ -708,6 +747,7 @@ function BorexApp() {
                 <p>Status: {subscriptionCurrent?.status ?? 'FREE'} · {subscriptionEntitlements?.premium ? 'Premium access active' : 'Premium access unavailable'}.</p>
                 {trialStart && trialEnd && <p>Trial: {trialStart} to {trialEnd}</p>}
                 {subscriptionCurrent?.status === 'FREE' && <Button onClick={() => { void startTrial(); }}>Start 7-day free trial</Button>}
+                {!subscriptionEntitlements?.premium && <Button onClick={() => { void startPremiumPayment(); }}>Upgrade with Paystack · ₦5,000/month</Button>}
                 {subscriptionCurrent?.premiumAccess && subscriptionCurrent.status !== 'CANCELED' && <Button onClick={() => { void cancelSubscription(); }}>Cancel Premium</Button>}
               </div>
               <span className="planBadge">{subscriptionCurrent?.status ?? 'FREE'}</span>
@@ -729,8 +769,9 @@ function BorexApp() {
           </section>
           <section className="panel settingsSection">
             <h2>Help &amp; About</h2>
-            <p>Borex Solaris · Pre-Phase 3 product improvements</p>
+            <p>Borex · Pre-Phase 3 product improvements</p>
             <p>Calculation methodology: 1.0.0</p>
+            <Button onClick={() => setView('legal')}>Privacy, Terms &amp; Billing</Button>
           </section>
         </div>
       </>}
@@ -741,6 +782,12 @@ function BorexApp() {
           <NotesView />
         </Suspense>
       </>}
+
+      {view === 'legal' && (
+        <Suspense fallback={<p className="muted">Loading legal documents...</p>}>
+          <LegalViews />
+        </Suspense>
+      )}
 
     </div>
 

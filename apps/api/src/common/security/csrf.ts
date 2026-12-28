@@ -38,6 +38,13 @@ export function csrfProtection(
   response: Response,
   next: () => void,
 ): void {
+  if (
+    request.method === 'POST' &&
+    request.path === '/api/v1/subscriptions/payments/webhook'
+  ) {
+    next();
+    return;
+  }
   getUtilities().doubleCsrfProtection(request, response, next);
 }
 

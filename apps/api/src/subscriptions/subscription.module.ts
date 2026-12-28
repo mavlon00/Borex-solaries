@@ -6,6 +6,7 @@ import { PremiumEntitlementGuard } from './premium-entitlement.guard';
 import { SubscriptionController } from './subscription.controller';
 import { SubscriptionLifecycleService } from './subscription-lifecycle.service';
 import { SubscriptionService } from './subscription.service';
+import { PaystackPaymentService } from './payment.service';
 
 @Module({
   imports: [AuthModule],
@@ -13,6 +14,7 @@ import { SubscriptionService } from './subscription.service';
   providers: [
     SubscriptionLifecycleService,
     EntitlementService,
+    PaystackPaymentService,
     SubscriptionService,
     PremiumEntitlementGuard,
   ],

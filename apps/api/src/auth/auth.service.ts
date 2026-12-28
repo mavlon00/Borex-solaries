@@ -110,7 +110,7 @@ export class AuthService {
       },
     });
 
-    const passwordMatches = user
+    const passwordMatches = user?.passwordHash
       ? await this.passwordService.verify(dto.password, user.passwordHash)
       : await this.passwordService.verifyDummy(dto.password);
 

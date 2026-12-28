@@ -7,7 +7,9 @@ import {
   HttpStatus,
   Patch,
   Post,
+  Query,
   Req,
+  Redirect,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -26,6 +28,7 @@ import { ForgotPasswordDto, ResetPasswordDto } from './dtos/password-reset.dto';
 import { RegisterDto } from './dtos/register.dto';
 import { UpdateProfileDto } from './dtos/update-profile.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { GoogleAuthService } from './google-auth.service';
 
 export const REFRESH_COOKIE_NAME = 'refresh_token';
 
@@ -34,7 +37,59 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService<EnvironmentVariables, true>,
+    private readonly googleAuthService: GoogleAuthService,
   ) {}
+
+  @Get('google/start')
+  async googleStart(@Res() response: Response): Promise<void> {
+    const authorizationUrl =
+      await this.googleAuthService.createAuthorizationUrl();
+    response.redirect(302, authorizationUrl);
+  }
+
+  @Get('google/callback')
+  async googleCallback(
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Query('error') oauthError: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const frontendUrl =
+      this.configService.get('FRONTEND_URL', { infer: true }) ??
+      'http://127.0.0.1:5173';
+    if (oauthError) {
+      response.redirect(
+        302,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=${encodeURIComponent(oauthError)}`,
+      );
+      return;
+    }
+    if (!code || !state) {
+      response.redirect(
+        302,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=missing_parameters`,
+      );
+      return;
+    }
+    try {
+      const result = await this.googleAuthService.completeAuthorization(
+        code,
+        state,
+      );
+      this.setRefreshCookie(response, result.refreshToken);
+      response.redirect(
+        302,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&ok=1`,
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Google authentication failed';
+      response.redirect(
+        302,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=${encodeURIComponent(message)}`,
+      );
+    }
+  }
 
   @Get('csrf-token')
   csrfToken(
