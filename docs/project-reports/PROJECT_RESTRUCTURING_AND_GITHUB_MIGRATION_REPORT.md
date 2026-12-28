@@ -60,7 +60,7 @@ Branch:
 `main`
 
 Commit hash:
-Pending final commit.
+`ffe4eb909127de1af82b37f5bd9951e06a14179f`
 
 ## 9. Regression results
 
@@ -107,4 +107,4 @@ npm run mobile:android
 - DATABASE: PASS
 - ANDROID: PASS
 - SECURITY: PASS
-- GITHUB MIGRATION: PENDING
+- GITHUB MIGRATION: PASS

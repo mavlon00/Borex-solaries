@@ -15,8 +15,8 @@ No Capacitor project or Android directory was present.
 ## Artifact
 
 - **Exact APK path:** `/home/mavlon/Downloads/borex-solaris-vscode/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`
-- **APK size:** 5.4 MB
-- **SHA-256:** `a8a91866a5af3b0f23fdda331bda241bdb01e776e8fbb8ed3318d07b0562fff7`
+- **APK size:** 4.7 MB
+- **SHA-256:** `b57f2d7499b52361afa2aedda8fa878be5d203ea6d54ff5a80e3ac01bb983b85`
 
 ## Build result
 
