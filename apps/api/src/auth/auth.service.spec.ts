@@ -61,7 +61,9 @@ function createHarness() {
   } as unknown as EmailService;
   const configService = {
     get: vi.fn((key: keyof EnvironmentVariables) =>
-      key === 'PASSWORD_RESET_URL' ? 'https://borex-solaries.pages.dev' : undefined,
+      key === 'PASSWORD_RESET_URL'
+        ? 'https://app.borexsolaris.com/reset-password'
+        : undefined,
     ),
   } as unknown as ConfigService<EnvironmentVariables, true>;
   const service = new AuthService(
@@ -120,6 +122,16 @@ describe('AuthService email authentication', () => {
       select: { id: true },
     });
     expect(emailService.sendVerification).toHaveBeenCalledOnce();
+    const verificationUrl = new URL(
+      String(vi.mocked(emailService.sendVerification).mock.calls[0]?.[2]),
+    );
+    expect(verificationUrl.origin).toBe('https://app.borexsolaris.com');
+    expect(verificationUrl.pathname).toBe('/reset-password');
+    expect(
+      new URLSearchParams(verificationUrl.hash.slice(1)).has(
+        'verifyEmailToken',
+      ),
+    ).toBe(true);
   });
 
   it('logs in with a verified password and returns the public user shape', async () => {

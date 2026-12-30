@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createApiClient } from './client';
+import { createApiClient, resolveApiBaseUrl } from './client';
 
 const user = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -17,6 +17,15 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('createApiClient', () => {
+  it('uses the official API URL as the production fallback', () => {
+    expect(resolveApiBaseUrl(undefined, true)).toBe(
+      'https://api.borexsolaris.com/api/v1',
+    );
+    expect(
+      resolveApiBaseUrl('https://staging.example.com/api/v1', true),
+    ).toBe('https://staging.example.com/api/v1');
+  });
+
   it('registers and logs in with credentials and CSRF headers', async () => {
     const requests: Array<{
       url: string;
@@ -34,7 +43,7 @@ describe('createApiClient', () => {
       return jsonResponse({ accessToken: 'access-token', user });
     }) as unknown as typeof fetch;
     const client = createApiClient({
-      baseUrl: 'https://borex-api.onrender.com/api/v1',
+      baseUrl: 'https://api.borexsolaris.com/api/v1',
       fetchImpl,
     });
 
@@ -45,8 +54,8 @@ describe('createApiClient', () => {
       /\/auth\/(register|login)$/.test(url),
     );
     expect(authRequests.map(({ url }) => url)).toEqual([
-      'https://borex-api.onrender.com/api/v1/auth/register',
-      'https://borex-api.onrender.com/api/v1/auth/login',
+      'https://api.borexsolaris.com/api/v1/auth/register',
+      'https://api.borexsolaris.com/api/v1/auth/login',
     ]);
     for (const { init } of authRequests) {
       expect(init?.method).toBe('POST');

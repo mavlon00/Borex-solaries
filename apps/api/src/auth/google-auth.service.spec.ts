@@ -74,7 +74,8 @@ vi.mock('google-auth-library', async (importOriginal) => {
   return { ...actual, OAuth2Client: TestOAuth2Client };
 });
 
-const callbackUrl = 'https://api.example.com/api/v1/auth/google/callback';
+const callbackUrl =
+  'https://api.borexsolaris.com/api/v1/auth/google/callback';
 const googleConfig = {
   GOOGLE_CLIENT_ID: 'google-client-id',
   GOOGLE_CLIENT_SECRET: 'google-client-secret',

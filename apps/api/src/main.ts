@@ -9,6 +9,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
+import { credentialedCorsOptions } from './common/security/cors';
 import { configureCsrf } from './common/security/csrf';
 import { EnvironmentVariables } from './config/environment';
 
@@ -20,10 +21,11 @@ async function bootstrap(): Promise<void> {
   app.use(helmet());
   configureCsrf(configService);
   app.use(cookieParser());
-  app.enableCors({
-    origin: configService.get('CORS_ORIGINS', { infer: true }),
-    credentials: true,
-  });
+  app.enableCors(
+    credentialedCorsOptions(
+      configService.get('CORS_ORIGINS', { infer: true }),
+    ),
+  );
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({

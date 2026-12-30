@@ -143,26 +143,33 @@ describe('validateEnvironment', () => {
     const production = {
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://localhost/borex',
-      CORS_ORIGINS: 'https://borex-solaries.pages.dev',
+      CORS_ORIGINS: 'https://app.borexsolaris.com',
       JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
       CSRF_SECRET: 'csrf-secret-123456789012345678901234',
       RESEND_API_KEY: 'test-resend-api-key',
       EMAIL_FROM: 'Borex <no-reply@example.com>',
-      PASSWORD_RESET_URL: 'https://borex-solaries.pages.dev',
-      FRONTEND_URL: 'https://borex-solaries.pages.dev',
+      PASSWORD_RESET_URL: 'https://app.borexsolaris.com/reset-password',
+      FRONTEND_URL: 'https://app.borexsolaris.com',
       COOKIE_SECURE: 'true',
-      COOKIE_SAME_SITE: 'none',
+      COOKIE_SAME_SITE: 'lax',
     };
 
-    expect(
-      validateEnvironment({
-        ...production,
-        GOOGLE_CLIENT_ID: 'client-id',
-        GOOGLE_CLIENT_SECRET: 'client-secret',
-        GOOGLE_CALLBACK_URL:
-          'https://borex-api.onrender.com/api/v1/auth/google/callback',
-      }).GOOGLE_CALLBACK_URL,
-    ).toBe('https://borex-api.onrender.com/api/v1/auth/google/callback');
+    const validated = validateEnvironment({
+      ...production,
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+      GOOGLE_CALLBACK_URL:
+        'https://api.borexsolaris.com/api/v1/auth/google/callback',
+    });
+    expect(validated.GOOGLE_CALLBACK_URL).toBe(
+      'https://api.borexsolaris.com/api/v1/auth/google/callback',
+    );
+    expect(validated.CORS_ORIGINS).toEqual([
+      'https://app.borexsolaris.com',
+    ]);
+    expect(validated.COOKIE_SECURE).toBe(true);
+    expect(validated.COOKIE_SAME_SITE).toBe('lax');
+    expect(validated.COOKIE_DOMAIN).toBeUndefined();
 
     expect(() =>
       validateEnvironment({
@@ -176,7 +183,7 @@ describe('validateEnvironment', () => {
         ...production,
         GOOGLE_CLIENT_ID: 'client-id',
         GOOGLE_CLIENT_SECRET: 'client-secret',
-        GOOGLE_CALLBACK_URL: 'https://borex-api.onrender.com/wrong-route',
+        GOOGLE_CALLBACK_URL: 'https://api.borexsolaris.com/wrong-route',
       }),
     ).toThrow('must use the /api/v1/auth/google/callback route');
 
@@ -186,6 +193,32 @@ describe('validateEnvironment', () => {
         FRONTEND_URL: undefined,
       }),
     ).toThrow('FRONTEND_URL is required in production');
+  });
+
+  it('requires secure host-only cookies in production', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://localhost/borex',
+      CORS_ORIGINS: 'https://app.borexsolaris.com',
+      JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
+      CSRF_SECRET: 'csrf-secret-123456789012345678901234',
+      RESEND_API_KEY: 'test-resend-api-key',
+      EMAIL_FROM: 'Borex <no-reply@example.com>',
+      PASSWORD_RESET_URL: 'https://app.borexsolaris.com/reset-password',
+      FRONTEND_URL: 'https://app.borexsolaris.com',
+      COOKIE_SECURE: 'true',
+      COOKIE_SAME_SITE: 'lax',
+    };
+
+    expect(() =>
+      validateEnvironment({ ...production, COOKIE_SECURE: 'false' }),
+    ).toThrow('COOKIE_SECURE must be true in production');
+    expect(() =>
+      validateEnvironment({
+        ...production,
+        COOKIE_DOMAIN: '.borexsolaris.com',
+      }),
+    ).toThrow('COOKIE_DOMAIN must be unset in production');
   });
 
   it('allows Google OAuth to remain disabled when only the callback URL is present', () => {

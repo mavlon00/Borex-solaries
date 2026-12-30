@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
-import { apiClient, ApiError } from '../api/client';
+import { apiBaseUrl, apiClient, ApiError } from '../api/client';
 import { useAuth } from './AuthContext';
 
 export default function AuthView() {
@@ -68,8 +68,6 @@ export default function AuthView() {
   }, [resetToken, verificationToken]);
 
   const startGoogleLogin = () => {
-    const apiBaseUrl =
-      import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3001/api/v1';
     window.location.assign(`${apiBaseUrl.replace(/\/$/, '')}/auth/google/start`);
   };
 

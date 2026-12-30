@@ -45,6 +45,18 @@ export interface ApiClient {
   clearAccessToken: () => void;
 }
 
+export function resolveApiBaseUrl(
+  configuredUrl: string | undefined,
+  isProduction: boolean,
+): string {
+  return (
+    configuredUrl ??
+    (isProduction
+      ? 'https://api.borexsolaris.com/api/v1'
+      : 'http://localhost:3001/api/v1')
+  );
+}
+
 interface ApiClientOptions {
   baseUrl: string;
   fetchImpl?: typeof fetch;
@@ -281,6 +293,9 @@ async function parseResponse(response: Response): Promise<unknown> {
   return body;
 }
 
-export const apiClient = createApiClient({
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3001/api/v1',
-});
+export const apiBaseUrl = resolveApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL,
+  import.meta.env.PROD,
+);
+
+export const apiClient = createApiClient({ baseUrl: apiBaseUrl });

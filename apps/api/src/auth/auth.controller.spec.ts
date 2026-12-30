@@ -12,7 +12,7 @@ import {
 } from './auth.controller';
 import { GoogleAuthService } from './google-auth.service';
 
-const frontendUrl = 'https://borex-solaries.pages.dev';
+const frontendUrl = 'https://app.borexsolaris.com';
 const authUrl =
   'https://accounts.google.com/o/oauth2/v2/auth?state=state-token';
 
@@ -20,7 +20,7 @@ function createController() {
   const configValues: Partial<EnvironmentVariables> = {
     FRONTEND_URL: frontendUrl,
     COOKIE_SECURE: true,
-    COOKIE_SAME_SITE: 'none',
+    COOKIE_SAME_SITE: 'lax',
     COOKIE_DOMAIN: undefined,
     REFRESH_TOKEN_TTL_SECONDS: 604800,
   };
@@ -40,8 +40,21 @@ function createController() {
       },
     })),
   } as unknown as GoogleAuthService;
+  const authService = {
+    logout: vi.fn(async () => undefined),
+    refresh: vi.fn(async () => ({
+      accessToken: 'rotated-access-token',
+      refreshToken: 'rotated-refresh-token',
+      user: {
+        id: 'user-id',
+        email: 'user@example.com',
+        name: 'Test User',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      },
+    })),
+  } as unknown as AuthService;
   const controller = new AuthController(
-    {} as AuthService,
+    authService,
     configService,
     googleAuthService,
   );
@@ -51,7 +64,7 @@ function createController() {
     redirect: vi.fn(),
   } as unknown as Response;
 
-  return { controller, googleAuthService, response };
+  return { controller, authService, googleAuthService, response };
 }
 
 describe('AuthController Google OAuth routes', () => {
@@ -127,8 +140,9 @@ describe('AuthController Google OAuth routes', () => {
       expect.objectContaining({
         httpOnly: true,
         secure: true,
-        sameSite: 'none',
+        sameSite: 'lax',
         path: '/api/v1/auth',
+        domain: undefined,
       }),
     );
     expect(response.clearCookie).toHaveBeenCalledWith(
@@ -139,6 +153,54 @@ describe('AuthController Google OAuth routes', () => {
       302,
       `${frontendUrl}/?auth=google&ok=1`,
     );
+  });
+
+  it('rotates the refresh cookie on refresh without returning it in the body', async () => {
+    const { controller, authService, response } = createController();
+
+    const result = await controller.refresh(
+      { cookies: { [REFRESH_COOKIE_NAME]: 'old-refresh-token' } } as never,
+      response,
+    );
+
+    expect(authService.refresh).toHaveBeenCalledWith('old-refresh-token');
+    expect(result).toMatchObject({
+      accessToken: 'rotated-access-token',
+      user: { id: 'user-id' },
+    });
+    expect(result).not.toHaveProperty('refreshToken');
+    expect(response.cookie).toHaveBeenCalledWith(
+      REFRESH_COOKIE_NAME,
+      'rotated-refresh-token',
+      expect.objectContaining({
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
+      }),
+    );
+  });
+
+  it('revokes and clears the host-only refresh cookie on logout', async () => {
+    const { controller, authService, response } = createController();
+
+    await controller.logout(
+      { cookies: { [REFRESH_COOKIE_NAME]: 'refresh-token' } } as never,
+      response,
+    );
+
+    expect(authService.logout).toHaveBeenCalledWith('refresh-token');
+    expect(response.clearCookie).toHaveBeenCalledWith(
+      REFRESH_COOKIE_NAME,
+      expect.objectContaining({
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
+      }),
+    );
+    const clearOptions = vi.mocked(response.clearCookie).mock.calls[0]?.[1];
+    expect(clearOptions?.domain).toBeUndefined();
   });
 
   it('does not expose callback exception details in redirects or logs', async () => {

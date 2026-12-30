@@ -16,7 +16,7 @@ export function configureCsrf(
   csrfUtilities = doubleCsrf({
     getSecret: () => configService.get('CSRF_SECRET', { infer: true }),
     getSessionIdentifier: (request: Request) =>
-      request.ip ?? request.socket.remoteAddress ?? 'unknown',
+      request.get('origin') ?? 'same-origin',
     cookieName: secure ? '__Host-borex-csrf' : 'borex-csrf',
     cookieOptions: {
       secure,

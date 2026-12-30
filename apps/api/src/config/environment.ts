@@ -235,6 +235,11 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     nodeEnv === 'production',
   );
   const cookieSameSite = parseSameSite(config.COOKIE_SAME_SITE);
+  if (nodeEnv === 'production' && !cookieSecure) {
+    throw new EnvironmentValidationError(
+      'COOKIE_SECURE must be true in production',
+    );
+  }
   if (cookieSameSite === 'none' && !cookieSecure) {
     throw new EnvironmentValidationError(
       'COOKIE_SECURE must be true when COOKIE_SAME_SITE is none',
@@ -248,6 +253,11 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     typeof config.COOKIE_DOMAIN === 'string' && config.COOKIE_DOMAIN.length > 0
       ? config.COOKIE_DOMAIN
       : undefined;
+  if (nodeEnv === 'production' && cookieDomain) {
+    throw new EnvironmentValidationError(
+      'COOKIE_DOMAIN must be unset in production to keep auth cookies host-only',
+    );
+  }
   const frontendUrl = parseOptionalString(config.FRONTEND_URL);
   if (nodeEnv === 'production' && !frontendUrl) {
     throw new EnvironmentValidationError('FRONTEND_URL is required in production');
