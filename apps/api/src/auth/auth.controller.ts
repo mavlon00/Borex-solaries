@@ -2,25 +2,29 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ConflictException,
   Get,
   HttpCode,
   HttpStatus,
+  InternalServerErrorException,
+  Logger,
   Patch,
   Post,
   Query,
   Req,
-  Redirect,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Request, Response } from 'express';
+import { timingSafeEqual } from 'node:crypto';
 
 import {
   generateCsrfToken,
 } from '../common/security/csrf';
 import { EnvironmentVariables } from '../config/environment';
+import { RequestWithCorrelationId } from '../common/middleware/request-logger.middleware';
 import { AuthService, AuthUser } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dtos/login.dto';
@@ -33,12 +37,18 @@ import {
 import { RegisterDto } from './dtos/register.dto';
 import { UpdateProfileDto } from './dtos/update-profile.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
-import { GoogleAuthService } from './google-auth.service';
+import {
+  GoogleAuthService,
+  OAUTH_STATE_TTL_SECONDS,
+} from './google-auth.service';
 
 export const REFRESH_COOKIE_NAME = 'refresh_token';
+export const OAUTH_STATE_COOKIE_NAME = 'borex_oauth_state';
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService<EnvironmentVariables, true>,
@@ -49,6 +59,19 @@ export class AuthController {
   async googleStart(@Res() response: Response): Promise<void> {
     const authorizationUrl =
       await this.googleAuthService.createAuthorizationUrl();
+    const state = new URL(authorizationUrl).searchParams.get('state');
+    if (!state) {
+      throw new InternalServerErrorException(
+        'Google authorization could not be started',
+      );
+    }
+    response.cookie(OAUTH_STATE_COOKIE_NAME, state, {
+      httpOnly: true,
+      secure: this.configService.get('COOKIE_SECURE', { infer: true }),
+      sameSite: 'lax',
+      path: '/api/v1/auth/google/callback',
+      maxAge: OAUTH_STATE_TTL_SECONDS * 1000,
+    });
     response.redirect(302, authorizationUrl);
   }
 
@@ -57,22 +80,26 @@ export class AuthController {
     @Query('code') code: string,
     @Query('state') state: string,
     @Query('error') oauthError: string,
+    @Req() request: RequestWithCorrelationId,
     @Res() response: Response,
   ): Promise<void> {
     const frontendUrl =
       this.configService.get('FRONTEND_URL', { infer: true }) ??
       'http://127.0.0.1:5173';
     if (oauthError) {
+      this.clearOAuthStateCookie(response);
       response.redirect(
         302,
-        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=${encodeURIComponent(oauthError)}`,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=${oauthError === 'access_denied' ? 'google_sign_in_cancelled' : 'google_sign_in_failed'}`,
       );
       return;
     }
-    if (!code || !state) {
+    const stateCookie = request.cookies?.[OAUTH_STATE_COOKIE_NAME];
+    if (!code || !state || !this.matchesOAuthState(state, stateCookie)) {
+      this.clearOAuthStateCookie(response);
       response.redirect(
         302,
-        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=missing_parameters`,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=google_sign_in_failed`,
       );
       return;
     }
@@ -82,16 +109,36 @@ export class AuthController {
         state,
       );
       this.setRefreshCookie(response, result.refreshToken);
+      this.clearOAuthStateCookie(response);
       response.redirect(
         302,
         `${frontendUrl.replace(/\/$/, '')}/?auth=google&ok=1`,
       );
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Google authentication failed';
+      const details =
+        typeof error === 'object' && error !== null
+          ? (error as { code?: unknown })
+          : undefined;
+      const diagnosticCode =
+        typeof details?.code === 'string' && /^P\d{4}$/.test(details.code)
+          ? details.code
+          : undefined;
+      this.logger.error(
+        JSON.stringify({
+          event: 'auth.google_callback_failed',
+          correlationId: request.correlationId ?? 'unknown',
+          errorType: error instanceof Error ? error.name : typeof error,
+          ...(diagnosticCode ? { diagnosticCode } : {}),
+        }),
+      );
+      this.clearOAuthStateCookie(response);
+      const publicError =
+        error instanceof ConflictException
+          ? 'google_account_conflict'
+          : 'google_sign_in_failed';
       response.redirect(
         302,
-        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=${encodeURIComponent(message)}`,
+        `${frontendUrl.replace(/\/$/, '')}/?auth=google&error=${publicError}`,
       );
     }
   }
@@ -247,5 +294,26 @@ export class AuthController {
         this.configService.get('REFRESH_TOKEN_TTL_SECONDS', { infer: true }) *
         1000,
     });
+  }
+
+  private clearOAuthStateCookie(response: Response): void {
+    response.clearCookie(OAUTH_STATE_COOKIE_NAME, {
+      httpOnly: true,
+      secure: this.configService.get('COOKIE_SECURE', { infer: true }),
+      sameSite: 'lax',
+      path: '/api/v1/auth/google/callback',
+    });
+  }
+
+  private matchesOAuthState(state: string, cookieState: unknown): boolean {
+    if (typeof cookieState !== 'string') {
+      return false;
+    }
+    const stateBytes = Buffer.from(state);
+    const cookieBytes = Buffer.from(cookieState);
+    return (
+      stateBytes.length === cookieBytes.length &&
+      timingSafeEqual(stateBytes, cookieBytes)
+    );
   }
 }

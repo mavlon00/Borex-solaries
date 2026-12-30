@@ -44,6 +44,14 @@ export default function AuthView() {
     },
   );
   const googleError = new URLSearchParams(window.location.search).get('error');
+  const googleErrorMessage =
+    googleError === 'google_account_conflict'
+      ? 'This email already belongs to an account. Sign in with email to continue.'
+      : googleError === 'google_sign_in_cancelled'
+        ? 'Google sign-in was cancelled.'
+        : googleError
+          ? 'Google sign-in could not be completed. Try again.'
+          : '';
 
   useEffect(() => {
     if (verificationToken || resetToken) {
@@ -255,10 +263,8 @@ export default function AuthView() {
                 </button>
               </>
             )}
-            {googleError && (
-              <div className="authError">
-                Google sign-in could not be completed. {googleError}
-              </div>
+            {googleErrorMessage && (
+              <div className="authError">{googleErrorMessage}</div>
             )}
         </section>
       </div>

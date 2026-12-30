@@ -9,10 +9,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
-import {
-  configureCsrf,
-  csrfProtection,
-} from './common/security/csrf';
+import { configureCsrf } from './common/security/csrf';
 import { EnvironmentVariables } from './config/environment';
 
 async function bootstrap(): Promise<void> {
@@ -23,7 +20,6 @@ async function bootstrap(): Promise<void> {
   app.use(helmet());
   configureCsrf(configService);
   app.use(cookieParser());
-  app.use(csrfProtection);
   app.enableCors({
     origin: configService.get('CORS_ORIGINS', { infer: true }),
     credentials: true,
@@ -50,6 +46,11 @@ async function bootstrap(): Promise<void> {
 
 bootstrap().catch((error: unknown) => {
   const logger = new Logger('Bootstrap');
-  logger.error(error instanceof Error ? error.stack : String(error));
+  logger.error(
+    JSON.stringify({
+      event: 'application.bootstrap_failed',
+      errorType: error instanceof Error ? error.name : typeof error,
+    }),
+  );
   process.exitCode = 1;
 });

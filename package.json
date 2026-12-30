@@ -31,7 +31,7 @@
     "backend:migrate:dev": "prisma migrate dev --schema apps/api/prisma/schema.prisma",
     "backend:migrate:deploy": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
     "backend:migrate:status": "prisma migrate status --schema apps/api/prisma/schema.prisma",
-    "backend:start": "npm run start --workspace @borex/api",
+    "backend:start": "npm run backend:migrate:deploy && npm run start --workspace @borex/api",
     "mobile:sync": "npm run sync --workspace @borex/mobile",
     "mobile:android": "npm run android --workspace @borex/mobile"
   },

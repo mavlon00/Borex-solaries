@@ -35,10 +35,17 @@ export class RequestLoggerMiddleware implements NestMiddleware {
     response.on('finish', () => {
       const durationMs =
         Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-      const path = request.originalUrl ?? request.path;
+      const path = request.path;
       this.metricsService?.recordRequest(path, response.statusCode, durationMs);
       this.logger.log(
-        `[${correlationId}] ${request.method} ${request.path} ${response.statusCode} ${durationMs.toFixed(1)}ms`,
+        JSON.stringify({
+          event: 'http.request.completed',
+          correlationId,
+          method: request.method,
+          path: request.path,
+          status: response.statusCode,
+          durationMs: Number(durationMs.toFixed(1)),
+        }),
       );
     });
 

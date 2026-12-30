@@ -38,7 +38,34 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         ? 'Internal Server Error'
         : 'Request Error';
 
-    if (exception instanceof HttpException) {
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      if (status === HttpStatus.SERVICE_UNAVAILABLE) {
+        message = 'Service temporarily unavailable';
+        error = 'Service Unavailable';
+      }
+      const details =
+        typeof exception === 'object' && exception !== null
+          ? (exception as { code?: unknown; constructor?: { name?: string } })
+          : undefined;
+      const diagnosticCode =
+        typeof details?.code === 'string' && /^P\d{4}$/.test(details.code)
+          ? details.code
+          : undefined;
+      this.logger.error(
+        JSON.stringify({
+          event: 'http.server_error',
+          correlationId,
+          method: request.method,
+          path: request.path,
+          status,
+          errorType:
+            exception instanceof Error
+              ? exception.name
+              : details?.constructor?.name ?? typeof exception,
+          ...(diagnosticCode ? { diagnosticCode } : {}),
+        }),
+      );
+    } else if (exception instanceof HttpException) {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
@@ -51,16 +78,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           error = body.error;
         }
       }
-    } else {
-      this.logger.error(
-        `[${correlationId}] ${exception instanceof Error ? exception.stack : String(exception)}`,
-      );
     }
 
     response.status(status).json({
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: request.originalUrl ?? request.url,
+      path: request.path,
       correlationId,
       error,
       message,

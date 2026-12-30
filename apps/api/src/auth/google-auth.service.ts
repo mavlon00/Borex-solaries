@@ -15,6 +15,8 @@ import { SessionService } from './session.service';
 import { TokenService } from './token.service';
 import { AuthResponse } from './auth.service';
 
+export const OAUTH_STATE_TTL_SECONDS = 600;
+
 @Injectable()
 export class GoogleAuthService {
   constructor(
@@ -51,7 +53,7 @@ export class GoogleAuthService {
         stateHash,
         codeVerifier,
         redirectUri: callbackUrl,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_SECONDS * 1000),
       },
     });
 

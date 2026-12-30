@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
+import { ForbiddenException } from '@nestjs/common';
 import { doubleCsrf } from 'csrf-csrf';
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 
 import { EnvironmentVariables } from '../../config/environment';
 
@@ -36,7 +37,7 @@ function getUtilities(): ReturnType<typeof doubleCsrf> {
 export function csrfProtection(
   request: Request,
   response: Response,
-  next: () => void,
+  next: NextFunction,
 ): void {
   if (
     request.method === 'POST' &&
@@ -45,7 +46,13 @@ export function csrfProtection(
     next();
     return;
   }
-  getUtilities().doubleCsrfProtection(request, response, next);
+  getUtilities().doubleCsrfProtection(request, response, (error) => {
+    if (error) {
+      next(new ForbiddenException('Invalid or missing CSRF token'));
+      return;
+    }
+    next();
+  });
 }
 
 export function generateCsrfToken(

@@ -129,6 +129,7 @@ describe('validateEnvironment', () => {
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://localhost/borex',
         CORS_ORIGINS: 'https://app.example.com',
+        FRONTEND_URL: 'https://app.example.com',
         JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
         CSRF_SECRET: 'csrf-secret-123456789012345678901234',
         RESEND_API_KEY: 'test-resend-api-key',
@@ -136,6 +137,82 @@ describe('validateEnvironment', () => {
         PASSWORD_RESET_URL: 'http://app.example.com',
       }),
     ).toThrow('PASSWORD_RESET_URL must be an HTTPS URL in production');
+  });
+
+  it('requires production frontend URLs and complete Google OAuth settings', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://localhost/borex',
+      CORS_ORIGINS: 'https://borex-solaries.pages.dev',
+      JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
+      CSRF_SECRET: 'csrf-secret-123456789012345678901234',
+      RESEND_API_KEY: 'test-resend-api-key',
+      EMAIL_FROM: 'Borex <no-reply@example.com>',
+      PASSWORD_RESET_URL: 'https://borex-solaries.pages.dev',
+      FRONTEND_URL: 'https://borex-solaries.pages.dev',
+      COOKIE_SECURE: 'true',
+      COOKIE_SAME_SITE: 'none',
+    };
+
+    expect(
+      validateEnvironment({
+        ...production,
+        GOOGLE_CLIENT_ID: 'client-id',
+        GOOGLE_CLIENT_SECRET: 'client-secret',
+        GOOGLE_CALLBACK_URL:
+          'https://borex-api.onrender.com/api/v1/auth/google/callback',
+      }).GOOGLE_CALLBACK_URL,
+    ).toBe('https://borex-api.onrender.com/api/v1/auth/google/callback');
+
+    expect(() =>
+      validateEnvironment({
+        ...production,
+        GOOGLE_CLIENT_ID: 'client-id',
+      }),
+    ).toThrow('must be configured together');
+
+    expect(() =>
+      validateEnvironment({
+        ...production,
+        GOOGLE_CLIENT_ID: 'client-id',
+        GOOGLE_CLIENT_SECRET: 'client-secret',
+        GOOGLE_CALLBACK_URL: 'https://borex-api.onrender.com/wrong-route',
+      }),
+    ).toThrow('must use the /api/v1/auth/google/callback route');
+
+    expect(() =>
+      validateEnvironment({
+        ...production,
+        FRONTEND_URL: undefined,
+      }),
+    ).toThrow('FRONTEND_URL is required in production');
+  });
+
+  it('allows Google OAuth to remain disabled when only the callback URL is present', () => {
+    expect(
+      validateEnvironment({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgresql://localhost/borex',
+        JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
+        CSRF_SECRET: 'csrf-secret-123456789012345678901234',
+        ...validEmailConfiguration,
+        GOOGLE_CALLBACK_URL:
+          'http://127.0.0.1:3001/api/v1/auth/google/callback',
+      }).GOOGLE_CALLBACK_URL,
+    ).toBe('http://127.0.0.1:3001/api/v1/auth/google/callback');
+  });
+
+  it('rejects CORS entries that are not exact origins', () => {
+    expect(() =>
+      validateEnvironment({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://localhost/borex',
+        CORS_ORIGINS: 'https://app.example.com/',
+        JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
+        CSRF_SECRET: 'csrf-secret-123456789012345678901234',
+        ...validEmailConfiguration,
+      }),
+    ).toThrow('exact HTTP(S) origins');
   });
 
   it('rejects invalid sender addresses', () => {

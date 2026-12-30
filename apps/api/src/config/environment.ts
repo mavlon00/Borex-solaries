@@ -202,8 +202,13 @@ function parseCorsOrigins(value: unknown, nodeEnv: EnvironmentName): string[] {
   for (const origin of origins) {
     try {
       const url = new URL(origin);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-        throw new EnvironmentValidationError('CORS_ORIGINS must contain HTTP(S) URLs');
+      if (
+        (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+        url.origin !== origin
+      ) {
+        throw new EnvironmentValidationError(
+          'CORS_ORIGINS must contain exact HTTP(S) origins without paths or trailing slashes',
+        );
       }
     } catch (error) {
       if (error instanceof EnvironmentValidationError) {
@@ -243,6 +248,37 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     typeof config.COOKIE_DOMAIN === 'string' && config.COOKIE_DOMAIN.length > 0
       ? config.COOKIE_DOMAIN
       : undefined;
+  const frontendUrl = parseOptionalString(config.FRONTEND_URL);
+  if (nodeEnv === 'production' && !frontendUrl) {
+    throw new EnvironmentValidationError('FRONTEND_URL is required in production');
+  }
+  const validatedFrontendUrl = frontendUrl
+    ? parseHttpUrl(frontendUrl, 'FRONTEND_URL', nodeEnv)
+    : undefined;
+  const googleClientId = parseOptionalString(config.GOOGLE_CLIENT_ID);
+  const googleClientSecret = parseOptionalString(config.GOOGLE_CLIENT_SECRET);
+  const googleCallbackUrl = parseOptionalString(config.GOOGLE_CALLBACK_URL);
+  if (
+    (googleClientId || googleClientSecret) &&
+    (!googleClientId || !googleClientSecret || !googleCallbackUrl)
+  ) {
+    throw new EnvironmentValidationError(
+      'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL must be configured together',
+    );
+  }
+  if (googleCallbackUrl) {
+    const validatedCallbackUrl = parseHttpUrl(
+      googleCallbackUrl,
+      'GOOGLE_CALLBACK_URL',
+      nodeEnv,
+    );
+    const callback = new URL(validatedCallbackUrl);
+    if (callback.pathname !== '/api/v1/auth/google/callback') {
+      throw new EnvironmentValidationError(
+        'GOOGLE_CALLBACK_URL must use the /api/v1/auth/google/callback route',
+      );
+    }
+  }
 
   return {
     NODE_ENV: nodeEnv,
@@ -282,14 +318,14 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
       'PVGIS_MAX_RETRIES',
       2,
     ),
-    GOOGLE_CLIENT_ID: parseOptionalString(config.GOOGLE_CLIENT_ID),
-    GOOGLE_CLIENT_SECRET: parseOptionalString(config.GOOGLE_CLIENT_SECRET),
-    GOOGLE_CALLBACK_URL: parseOptionalString(config.GOOGLE_CALLBACK_URL),
+    GOOGLE_CLIENT_ID: googleClientId,
+    GOOGLE_CLIENT_SECRET: googleClientSecret,
+    GOOGLE_CALLBACK_URL: googleCallbackUrl,
     PAYSTACK_SECRET_KEY: parseOptionalString(config.PAYSTACK_SECRET_KEY),
     PAYSTACK_PUBLIC_KEY: parseOptionalString(config.PAYSTACK_PUBLIC_KEY),
     PAYSTACK_CALLBACK_URL: parseOptionalString(config.PAYSTACK_CALLBACK_URL),
     PAYSTACK_WEBHOOK_SECRET: parseOptionalString(config.PAYSTACK_WEBHOOK_SECRET),
-    FRONTEND_URL: parseOptionalString(config.FRONTEND_URL),
+    FRONTEND_URL: validatedFrontendUrl,
     RESEND_API_KEY: parseRequiredString(config.RESEND_API_KEY, 'RESEND_API_KEY'),
     EMAIL_FROM: parseEmailFrom(config.EMAIL_FROM),
     PASSWORD_RESET_URL: parseHttpUrl(

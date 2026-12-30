@@ -17,6 +17,53 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('createApiClient', () => {
+  it('registers and logs in with credentials and CSRF headers', async () => {
+    const requests: Array<{
+      url: string;
+      init?: RequestInit;
+    }> = [];
+    const fetchImpl = vi.fn(async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      const url = String(input);
+      requests.push({ url, init });
+      if (url.endsWith('/auth/csrf-token')) {
+        return jsonResponse({ csrfToken: 'csrf-token' });
+      }
+      return jsonResponse({ accessToken: 'access-token', user });
+    }) as unknown as typeof fetch;
+    const client = createApiClient({
+      baseUrl: 'https://borex-api.onrender.com/api/v1',
+      fetchImpl,
+    });
+
+    await client.register('Test User', 'test@example.com', 'password123456');
+    await client.login('test@example.com', 'password123456');
+
+    const authRequests = requests.filter(({ url }) =>
+      /\/auth\/(register|login)$/.test(url),
+    );
+    expect(authRequests.map(({ url }) => url)).toEqual([
+      'https://borex-api.onrender.com/api/v1/auth/register',
+      'https://borex-api.onrender.com/api/v1/auth/login',
+    ]);
+    for (const { init } of authRequests) {
+      expect(init?.method).toBe('POST');
+      expect(init?.credentials).toBe('include');
+      expect(new Headers(init?.headers).get('x-csrf-token')).toBe('csrf-token');
+    }
+    expect(JSON.parse(String(authRequests[0]?.init?.body))).toEqual({
+      name: 'Test User',
+      email: 'test@example.com',
+      password: 'password123456',
+    });
+    expect(JSON.parse(String(authRequests[1]?.init?.body))).toEqual({
+      email: 'test@example.com',
+      password: 'password123456',
+    });
+  });
+
   it('restores a session and deduplicates concurrent refresh requests', async () => {
     let refreshCalls = 0;
     const fetchImpl = vi.fn(async (input: string | URL | Request) => {

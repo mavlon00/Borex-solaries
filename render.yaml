@@ -9,7 +9,6 @@ services:
     runtime: node
     plan: starter
     buildCommand: npm ci --include=dev && npm run build:api
-    preDeployCommand: npm run backend:migrate:deploy
     startCommand: npm run backend:start
     healthCheckPath: /api/v1/health/ready
     envVars:
@@ -26,17 +25,17 @@ services:
       - key: COOKIE_SECURE
         value: "true"
       - key: COOKIE_SAME_SITE
-        value: strict
+        value: none
       - key: CORS_ORIGINS
-        sync: false
+        value: https://borex-solaries.pages.dev
       - key: FRONTEND_URL
-        sync: false
+        value: https://borex-solaries.pages.dev
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GOOGLE_CALLBACK_URL
-        sync: false
+        value: https://borex-api.onrender.com/api/v1/auth/google/callback
       - key: PAYSTACK_SECRET_KEY
         sync: false
       - key: PAYSTACK_PUBLIC_KEY
@@ -50,7 +49,7 @@ services:
       - key: EMAIL_FROM
         value: "Borex <no-reply@send.borexsolaris.com>"
       - key: PASSWORD_RESET_URL
-        sync: false
+        value: https://borex-solaries.pages.dev
 
   - type: web
     name: borex-web
@@ -59,4 +58,4 @@ services:
     staticPublishPath: apps/web/dist
     envVars:
       - key: VITE_API_BASE_URL
-        sync: false
+        value: https://borex-api.onrender.com/api/v1
