@@ -147,13 +147,11 @@ export default function AuthView() {
         )}
       </header>
       <div className="authLayout">
-        {!isLoginPresentation && (
-          <section className="authIntro">
-            <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
-            <h1>{heading}</h1>
-            <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
-          </section>
-        )}
+        <section className="authIntro">
+          <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
+          <h1>{heading}</h1>
+          <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
+        </section>
         <section className={`panel authCard${isLoginPresentation ? ' authCard--login' : ''}`}>
           {screen === 'auth' && <div className="authToggle" role="tablist">
             <button
@@ -171,13 +169,6 @@ export default function AuthView() {
               {mode === 'login' ? 'Create Account' : 'Register'}
             </button>
           </div>}
-          {isLoginPresentation && (
-            <section className="authIntro authLoginIntro">
-              <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
-              <h1>{heading}</h1>
-              <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
-            </section>
-          )}
           {screen !== 'verify' && <form className="authForm" onSubmit={submit}>
             {screen === 'auth' && mode === 'register' && (
               <label className="fieldLabel">
