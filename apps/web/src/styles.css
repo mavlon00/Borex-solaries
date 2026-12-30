@@ -70,7 +70,7 @@
 .authScreen--login .authError{border-color:#ff8f8f55;background:#822d3538;color:#ffd0d0}
 .authScreen--login .authMessage{border-color:#6de3bc4d;background:#176b553b;color:#a3f1d8}
 @media(max-width:760px){
-  .authScreen--login .authLayout{width:min(100% - 32px,430px);min-height:0;gap:20px;padding:24px 0 max(28px,env(safe-area-inset-bottom))}
+  .authScreen--login .authLayout{width:min(100% - 32px,430px);min-height:0;grid-template-columns:minmax(0,1fr);gap:20px;padding:24px 0 max(28px,env(safe-area-inset-bottom))}
   .authScreen--login .authIntro{text-align:center}
   .authScreen--login .authIntro h1{font-size:clamp(40px,10vw,50px)}
   .authScreen--login .authIntro p{max-width:34ch;margin:0 auto}
