@@ -23,6 +23,10 @@ export interface EnvironmentVariables {
   PAYSTACK_PUBLIC_KEY?: string;
   PAYSTACK_CALLBACK_URL?: string;
   PAYSTACK_WEBHOOK_SECRET?: string;
+  R2_ACCOUNT_ID?: string;
+  R2_ACCESS_KEY_ID?: string;
+  R2_SECRET_ACCESS_KEY?: string;
+  R2_BUCKET_NAME?: string;
   FRONTEND_URL?: string;
   RESEND_API_KEY: string;
   EMAIL_FROM: string;
@@ -290,6 +294,31 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     }
   }
 
+  const r2AccountId = parseOptionalString(config.R2_ACCOUNT_ID);
+  const r2AccessKeyId = parseOptionalString(config.R2_ACCESS_KEY_ID);
+  const r2SecretAccessKey = parseOptionalString(config.R2_SECRET_ACCESS_KEY);
+  const r2BucketName = parseOptionalString(config.R2_BUCKET_NAME);
+  const r2Values = [
+    r2AccountId,
+    r2AccessKeyId,
+    r2SecretAccessKey,
+    r2BucketName,
+  ];
+  if (r2Values.some(Boolean) && r2Values.some((value) => !value)) {
+    throw new EnvironmentValidationError(
+      'R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME must be configured together',
+    );
+  }
+  if (r2AccountId && !/^[a-f0-9]{32}$/i.test(r2AccountId)) {
+    throw new EnvironmentValidationError('R2_ACCOUNT_ID must be a 32-character account ID');
+  }
+  if (
+    r2BucketName &&
+    !/^[a-z0-9](?:[a-z0-9.-]{1,61}[a-z0-9])?$/.test(r2BucketName)
+  ) {
+    throw new EnvironmentValidationError('R2_BUCKET_NAME must be a valid bucket name');
+  }
+
   return {
     NODE_ENV: nodeEnv,
     PORT: parsePort(config.PORT),
@@ -335,6 +364,10 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     PAYSTACK_PUBLIC_KEY: parseOptionalString(config.PAYSTACK_PUBLIC_KEY),
     PAYSTACK_CALLBACK_URL: parseOptionalString(config.PAYSTACK_CALLBACK_URL),
     PAYSTACK_WEBHOOK_SECRET: parseOptionalString(config.PAYSTACK_WEBHOOK_SECRET),
+    R2_ACCOUNT_ID: r2AccountId,
+    R2_ACCESS_KEY_ID: r2AccessKeyId,
+    R2_SECRET_ACCESS_KEY: r2SecretAccessKey,
+    R2_BUCKET_NAME: r2BucketName,
     FRONTEND_URL: validatedFrontendUrl,
     RESEND_API_KEY: parseRequiredString(config.RESEND_API_KEY, 'RESEND_API_KEY'),
     EMAIL_FROM: parseEmailFrom(config.EMAIL_FROM),

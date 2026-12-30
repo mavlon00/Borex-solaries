@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 import { csrfProtection } from './common/security/csrf';
@@ -12,6 +13,7 @@ import { CalculationModule } from './persistence/calculation.module';
 import { EngineeringModule } from './engineering/engineering.module';
 import { ObservabilityModule } from './common/observability/observability.module';
 import { NoteModule } from './persistence/note.module';
+import { ProfileModule } from './profile/profile.module';
 import { ProjectModule } from './persistence/project.module';
 import { SubscriptionModule } from './subscriptions/subscription.module';
 
@@ -26,11 +28,13 @@ import { SubscriptionModule } from './subscriptions/subscription.module';
     ObservabilityModule,
     HealthModule,
     AuthModule,
+    AdminModule,
     ApplianceModule,
     ProjectModule,
     CalculationModule,
     EngineeringModule,
     NoteModule,
+    ProfileModule,
     SubscriptionModule,
   ],
 })

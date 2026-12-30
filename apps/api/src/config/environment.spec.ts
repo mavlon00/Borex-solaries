@@ -161,6 +161,7 @@ describe('validateEnvironment', () => {
       GOOGLE_CALLBACK_URL:
         'https://api.borexsolaris.com/api/v1/auth/google/callback',
     });
+
     expect(validated.GOOGLE_CALLBACK_URL).toBe(
       'https://api.borexsolaris.com/api/v1/auth/google/callback',
     );
@@ -260,5 +261,43 @@ describe('validateEnvironment', () => {
         PASSWORD_RESET_URL: 'http://localhost:5173',
       }),
     ).toThrow('EMAIL_FROM must contain a valid sender email address');
+  });
+
+  it('accepts a complete R2 configuration and rejects partial configuration', () => {
+    const required = {
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://localhost/borex',
+      JWT_ACCESS_SECRET: 'access-secret-123456789012345678901234',
+      CSRF_SECRET: 'csrf-secret-123456789012345678901234',
+      ...validEmailConfiguration,
+    };
+    expect(
+      validateEnvironment({
+        ...required,
+        R2_ACCOUNT_ID: 'a'.repeat(32),
+        R2_ACCESS_KEY_ID: 'test-access-key',
+        R2_SECRET_ACCESS_KEY: 'test-secret-key',
+        R2_BUCKET_NAME: 'borex-profile-photos',
+      }),
+    ).toMatchObject({
+      R2_ACCOUNT_ID: 'a'.repeat(32),
+      R2_BUCKET_NAME: 'borex-profile-photos',
+    });
+
+    expect(() =>
+      validateEnvironment({
+        ...required,
+        R2_ACCOUNT_ID: 'a'.repeat(32),
+      }),
+    ).toThrow('must be configured together');
+    expect(() =>
+      validateEnvironment({
+        ...required,
+        R2_ACCOUNT_ID: 'invalid',
+        R2_ACCESS_KEY_ID: 'test-access-key',
+        R2_SECRET_ACCESS_KEY: 'test-secret-key',
+        R2_BUCKET_NAME: 'borex-profile-photos',
+      }),
+    ).toThrow('R2_ACCOUNT_ID must be a 32-character account ID');
   });
 });

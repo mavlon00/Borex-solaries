@@ -34,6 +34,12 @@ model User {
   paymentTransactions PaymentTransaction[]
   paymentWebhookEvents PaymentWebhookEvent[]
   role                UserRole               @default(USER)
+  profilePhotoKey     String?
+  internalGrants      InternalAccessGrant[]  @relation("InternalAccessTarget")
+  grantsIssued        InternalAccessGrant[]  @relation("InternalAccessGrantor")
+  grantsRevoked       InternalAccessGrant[]  @relation("InternalAccessRevoker")
+  accessAuditAsActor  InternalAccessAudit[]  @relation("InternalAccessAuditActor")
+  accessAuditAsTarget InternalAccessAudit[]  @relation("InternalAccessAuditTarget")
 
   @@index([createdAt])
 }
@@ -41,6 +47,54 @@ model User {
 enum UserRole {
   USER
   ADMIN
+  SUPER_ADMIN
+}
+
+enum InternalAccessRole {
+  DEVELOPER
+  INTERNAL_TESTER
+  SUPER_ADMIN
+}
+
+enum InternalAccessAuditAction {
+  GRANTED
+  REVOKED
+  EXPIRED
+  SUPER_ADMIN_BOOTSTRAPPED
+}
+
+model InternalAccessGrant {
+  id              String             @id @default(uuid())
+  userId          String
+  role            InternalAccessRole
+  grantedByUserId String
+  revokedByUserId String?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime           @default(now())
+  user            User               @relation("InternalAccessTarget", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy       User               @relation("InternalAccessGrantor", fields: [grantedByUserId], references: [id], onDelete: Restrict)
+  revokedBy       User?              @relation("InternalAccessRevoker", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+  audit           InternalAccessAudit[]
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([createdAt])
+}
+
+model InternalAccessAudit {
+  id         String                    @id @default(uuid())
+  grantId    String?
+  actorId    String?
+  targetId   String
+  role       InternalAccessRole
+  action     InternalAccessAuditAction
+  createdAt  DateTime                  @default(now())
+  grant      InternalAccessGrant?      @relation(fields: [grantId], references: [id], onDelete: Restrict)
+  actor      User?                     @relation("InternalAccessAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  target     User                      @relation("InternalAccessAuditTarget", fields: [targetId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([targetId, createdAt])
 }
 
 enum EngineeringComponentCategory {

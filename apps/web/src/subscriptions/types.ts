@@ -37,6 +37,7 @@ export interface SubscriptionEntitlements {
   status: SubscriptionStatus;
   premium: boolean;
   features: string[];
+  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN' | 'DEVELOPER' | 'INTERNAL_TESTER';
 }
 
 export interface PaymentInitializeResponse {

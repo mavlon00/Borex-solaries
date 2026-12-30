@@ -4,41 +4,29 @@ type SplashScreenProps = {
   onFinished: () => void;
 };
 
+const SPLASH_DURATION_MS = 5_000;
+const SPLASH_FADE_DURATION_MS = 320;
+
 export default function SplashScreen({ onFinished }: SplashScreenProps) {
   const [exiting, setExiting] = useState(false);
-  const logoRef = useRef<HTMLImageElement>(null);
+  const onFinishedRef = useRef(onFinished);
 
   useEffect(() => {
-    let active = true;
+    onFinishedRef.current = onFinished;
+  }, [onFinished]);
 
-    const waitForLogo = () => {
-      const logo = logoRef.current;
-      if (!logo) return Promise.resolve();
-      if (logo.complete) return Promise.resolve();
-
-      return new Promise<void>((resolve) => {
-        logo.addEventListener('load', () => resolve(), { once: true });
-        logo.addEventListener('error', () => resolve(), { once: true });
-      });
-    };
-
-    const waitForReady = async () => {
-      await Promise.all([
-        waitForLogo(),
-        document.fonts?.ready ?? Promise.resolve(),
-      ]);
-
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      });
-
-      if (active) setExiting(true);
-    };
-
-    void waitForReady();
-
+  useEffect(() => {
+    const exitTimer = window.setTimeout(
+      () => setExiting(true),
+      SPLASH_DURATION_MS - SPLASH_FADE_DURATION_MS,
+    );
+    const finishTimer = window.setTimeout(
+      () => onFinishedRef.current(),
+      SPLASH_DURATION_MS,
+    );
     return () => {
-      active = false;
+      window.clearTimeout(exitTimer);
+      window.clearTimeout(finishTimer);
     };
   }, []);
 
@@ -47,11 +35,9 @@ export default function SplashScreen({ onFinished }: SplashScreenProps) {
       className={`splashScreen${exiting ? ' splashScreen--exiting' : ''}`}
       role="status"
       aria-label="Loading Borex"
-      onTransitionEnd={onFinished}
     >
       <div className="splashGlow" aria-hidden="true" />
       <img
-        ref={logoRef}
         className="splashLogo"
         src="/borex-Asset1.png"
         alt="Borex"

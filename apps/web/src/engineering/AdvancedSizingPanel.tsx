@@ -18,6 +18,9 @@ type Props = {
   loads: readonly Load[];
   projectId?: string;
   projectName: string;
+  premiumAccess: boolean | null;
+  onStartTrial: () => void;
+  onUpgrade: () => void;
 };
 
 const emptyForm: AdvancedSizingFormValues = {
@@ -46,6 +49,9 @@ export default function AdvancedSizingPanel({
   loads,
   projectId,
   projectName,
+  premiumAccess,
+  onStartTrial,
+  onUpgrade,
 }: Props) {
   const { request } = useAuth();
   const [form, setForm] =
@@ -64,6 +70,13 @@ export default function AdvancedSizingPanel({
   >('unknown');
 
   useEffect(() => {
+    if (premiumAccess === null) {
+      return;
+    }
+    if (!premiumAccess) {
+      setError('Advanced sizing requires Premium access.');
+      return;
+    }
     let active = true;
     Promise.all([
       request<EngineeringCalculationResponse[]>(
@@ -95,7 +108,7 @@ export default function AdvancedSizingPanel({
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [request, premiumAccess]);
 
   const formFromRecord = (
     record: EngineeringCalculationResponse,
@@ -243,6 +256,21 @@ export default function AdvancedSizingPanel({
         Enter explicit engineering assumptions. The backend calculates
         requirements and never substitutes missing component data.
       </p>
+      {premiumAccess === null ? (
+        <p className="advancedHint" role="status">Checking Premium access…</p>
+      ) : !premiumAccess ? (
+        <div className="advancedUpgrade">
+          <p>Unlock the existing backend-verified advanced sizing workflow with Premium.</p>
+          <button className="primaryButton" type="button" onClick={onStartTrial}>
+            Start 7-day trial
+          </button>
+          <button className="secondaryButton" type="button" onClick={onUpgrade}>
+            Upgrade with Paystack
+          </button>
+          {error && <div className="authError" role="status">{error}</div>}
+        </div>
+      ) : (
+      <>
       <div className="advancedProvider">
         <b>PVGIS provider</b>
         <span>
@@ -432,6 +460,8 @@ export default function AdvancedSizingPanel({
             </button>
           ))}
         </div>
+      )}
+      </>
       )}
     </section>
   );

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Sun } from 'lucide-react';
 
 import { apiBaseUrl, apiClient, ApiError } from '../api/client';
 import { useAuth } from './AuthContext';
@@ -52,6 +52,17 @@ export default function AuthView() {
         : googleError
           ? 'Google sign-in could not be completed. Try again.'
           : '';
+  const isLoginPresentation = mode === 'login' && screen !== 'verify';
+  const heading =
+    screen === 'verify'
+      ? 'Verify your email address.'
+      : screen === 'forgot'
+        ? 'Recover your account.'
+        : screen === 'reset'
+          ? 'Choose a new password.'
+          : mode === 'login'
+            ? 'Welcome back.'
+            : 'Create your workspace.';
 
   useEffect(() => {
     if (verificationToken || resetToken) {
@@ -123,35 +134,50 @@ export default function AuthView() {
   };
 
   return (
-    <main className="appShell authScreen">
+    <main className={`appShell authScreen${isLoginPresentation ? ' authScreen--login' : ''}`}>
       <header className="topbar">
         <div className="brand" aria-label="Borex">
           <img className="brandLogo" src="/borex-Asset1.png" alt="Borex" />
         </div>
+        {isLoginPresentation && (
+          <p className="authBrandTagline">
+            <Sun size={15} aria-hidden="true" />
+            <span>Lighting the world, one ray at a time</span>
+          </p>
+        )}
       </header>
       <div className="authLayout">
-        <section className="authIntro">
-          <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
-          <h1>{screen === 'verify' ? 'Verify your email address.' : screen === 'forgot' ? 'Recover your account.' : screen === 'reset' ? 'Choose a new password.' : mode === 'login' ? 'Welcome back.' : 'Create your workspace.'}</h1>
-          <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
-        </section>
-        <section className="panel authCard">
+        {!isLoginPresentation && (
+          <section className="authIntro">
+            <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
+            <h1>{heading}</h1>
+            <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
+          </section>
+        )}
+        <section className={`panel authCard${isLoginPresentation ? ' authCard--login' : ''}`}>
           {screen === 'auth' && <div className="authToggle" role="tablist">
             <button
               className={mode === 'login' ? 'authActive' : ''}
               onClick={() => setMode('login')}
               type="button"
             >
-              Continue with email
+              {mode === 'login' ? 'Sign In' : 'Continue with email'}
             </button>
             <button
               className={mode === 'register' ? 'authActive' : ''}
               onClick={() => setMode('register')}
               type="button"
             >
-              Register
+              {mode === 'login' ? 'Create Account' : 'Register'}
             </button>
           </div>}
+          {isLoginPresentation && (
+            <section className="authIntro authLoginIntro">
+              <div className="eyebrow">BOREX · SECURE WORKSPACE</div>
+              <h1>{heading}</h1>
+              <p>Use your Borex account to keep appliances, projects and calculation history synchronized.</p>
+            </section>
+          )}
           {screen !== 'verify' && <form className="authForm" onSubmit={submit}>
             {screen === 'auth' && mode === 'register' && (
               <label className="fieldLabel">
@@ -172,6 +198,7 @@ export default function AuthView() {
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
+                  placeholder={isLoginPresentation ? 'you@example.com' : undefined}
                   maxLength={254}
                   required
                 />
@@ -187,6 +214,7 @@ export default function AuthView() {
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
+                    placeholder={isLoginPresentation ? 'Enter your password' : undefined}
                     minLength={12}
                     maxLength={128}
                     required
@@ -209,7 +237,7 @@ export default function AuthView() {
             {error && <div className="authError">{error}</div>}
             {message && <div className="authMessage">{message}</div>}
             <button className="primaryButton authSubmit" disabled={busy}>
-              {busy ? 'Please wait…' : screen === 'forgot' ? 'Send reset link' : screen === 'reset' ? 'Reset password' : mode === 'login' ? 'Continue' : 'Create account'}
+              {busy ? 'Please wait…' : screen === 'forgot' ? 'Send reset link' : screen === 'reset' ? 'Reset password' : mode === 'login' ? 'Sign In' : 'Create account'}
             </button>
             {screen !== 'auth' && <button className="forgotLink" type="button" onClick={() => { setScreen('auth'); setError(''); setMessage(''); }}>Back to email login</button>}
           </form>}

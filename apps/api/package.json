@@ -12,6 +12,11 @@
     "prisma:generate": "prisma generate --schema prisma/schema.prisma"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1199.0",
+    "@aws-sdk/s3-request-presigner": "^3.1199.0",
     "resend": "^6.51.2"
+  },
+  "devDependencies": {
+    "@types/multer": "^2.3.0"
   }
 }

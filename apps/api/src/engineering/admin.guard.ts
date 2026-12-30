@@ -24,7 +24,7 @@ export class EngineeringAdminGuard implements CanActivate {
       where: { id: request.user.id },
       select: { role: true },
     });
-    if (user?.role !== 'ADMIN') {
+    if (user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('Engineering administrator role required');
     }
     return true;

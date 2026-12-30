@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Activity, ArrowUpRight, BatteryCharging, Bolt, CalendarDays, Check, Copy,
+  Activity, ArrowUpRight, CalendarDays, Check, Copy,
   ChevronRight, Compass, FolderKanban, Home, NotebookPen, Plus,
-  Search, ShieldCheck, Sun, Trash2, Wrench, Zap, Crown, Calculator,
-  RefreshCw, Settings
+  Search, ShieldCheck, Trash2, Wrench, Zap, Crown, Calculator,
+  Settings
 } from 'lucide-react';
 import {
   calculateHighestSingleApplianceSurge,
@@ -37,6 +37,9 @@ const NotesView = lazy(() => import('./notes/NotesView'));
 const LegalViews = lazy(() => import('./legal/LegalViews'));
 const AdvancedSizingPanel = lazy(() => import('./engineering/AdvancedSizingPanel'));
 import { getGreetingForDate } from './greeting';
+import SolarTools from './solar-tools/SolarTools';
+import ProfileSettings from './account/ProfileSettings';
+import InternalAccessPanel from './account/InternalAccessPanel';
 
 type View = 'home' | 'projects' | 'estimate' | 'tools' | 'settings' | 'notes' | 'legal';
 
@@ -179,7 +182,7 @@ function App() {
 }
 
 function BorexApp() {
-  const { user, request, logout, updateProfile } = useAuth();
+  const { user, request, logout } = useAuth();
   const userId = user!.id;
   migrateLegacyStorage(userId);
   const scopedLoadKey = userStorageKey(userId, loadKey);
@@ -199,7 +202,7 @@ function BorexApp() {
   const [catalogueSearch, setCatalogueSearch] = useState('');
   const [catalogueCategory, setCatalogueCategory] = useState('All');
   const [notice, setNotice] = useState('');
-  const [profileName, setProfileName] = useState(user?.name ?? '');
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [historyCount, setHistoryCount] = useState(0);
   const [subscriptionPlans, setSubscriptionPlans] =
     useState<SubscriptionPlansResponse | null>(null);
@@ -207,6 +210,7 @@ function BorexApp() {
     useState<SubscriptionCurrent | null>(null);
   const [subscriptionEntitlements, setSubscriptionEntitlements] =
     useState<SubscriptionEntitlements | null>(null);
+  const [subscriptionLoadFailed, setSubscriptionLoadFailed] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [reduceMotion, setReduceMotion] = useState(
     () => localStorage.getItem('borex-solaris-reduce-motion') === 'true',
@@ -274,9 +278,11 @@ function BorexApp() {
         setSubscriptionPlans(plans);
         setSubscriptionCurrent(current);
         setSubscriptionEntitlements(entitlements);
+        setSubscriptionLoadFailed(false);
       })
       .catch(() => {
         if (active) {
+          setSubscriptionLoadFailed(true);
           setNotice('Subscription status unavailable.');
         }
       });
@@ -306,10 +312,6 @@ function BorexApp() {
         setNotice('Payment verification failed or is pending. Check billing status.');
       });
   }, [request]);
-
-  useEffect(() => {
-    setProfileName(user?.name ?? '');
-  }, [user?.name]);
 
   const updateLoads = (next: Load[]) => {
     const previous = loads;
@@ -413,6 +415,23 @@ function BorexApp() {
     } catch {
       setNotice('Paystack is unavailable or not configured.');
     }
+  };
+
+  const openAdvancedSizing = () => {
+    if (!subscriptionEntitlements) {
+      setNotice(
+        subscriptionLoadFailed
+          ? 'Premium access could not be checked. Reload subscription status and try again.'
+          : 'Checking your Premium access…',
+      );
+      return;
+    }
+    if (subscriptionEntitlements.premium) {
+      setView('estimate');
+      return;
+    }
+    setView('settings');
+    setNotice('Choose a Premium trial or upgrade to unlock advanced sizing.');
   };
 
   const totals = useMemo(() => {
@@ -622,8 +641,10 @@ function BorexApp() {
         <img className="brandLogo" src="/borex-Asset1.png" alt="Borex" />
       </button>
       <div className="topActions">
-        <button className="iconButton" aria-label="Refresh" onClick={() => setNotice('Dashboard values are up to date.')}><RefreshCw size={19}/></button>
-        <button className="avatar" onClick={() => setView('settings')} aria-label="Settings">{firstName.charAt(0).toUpperCase()}<span/></button>
+        <button className="avatar" onClick={() => setView('settings')} aria-label="Settings">
+          {profilePhotoUrl ? <img className="avatarPhoto" src={profilePhotoUrl} alt=""/> : firstName.charAt(0).toUpperCase()}
+          <span/>
+        </button>
       </div>
     </header>
 
@@ -632,7 +653,7 @@ function BorexApp() {
     <div className="content">
       {view === 'home' && <>
         <section className="welcome">
-          <div><div className="eyebrow">BOREX SOLARIS · COMMAND CENTER</div><h1>{greeting}, {firstName}<span>.</span></h1><p>Your solar engineering workspace at a glance.</p></div>
+          <div><h1>{greeting}, {firstName}<span>.</span></h1><p>Your solar engineering workspace at a glance.</p></div>
           <div className="datePill"><CalendarDays size={14}/>{dateLabel}</div>
         </section>
         <section className="heroCard">
@@ -656,7 +677,15 @@ function BorexApp() {
           <div className="sectionHeading"><div><div className="eyebrow">WORKSPACE</div><h2>Recent projects</h2></div><button className="textLink" onClick={() => setView('projects')}>View all <ChevronRight size={15}/></button></div>
           {projects.length ? <div className="projectList">{projects.slice(0, 3).map(p => <ProjectRow key={p.id} project={p} onDelete={removeProject} onOpen={openProject} onDuplicate={duplicateProject}/>)}</div> : <div className="emptyCard"><div className="emptyIcon"><FolderKanban size={22}/></div><div><b>No saved projects yet</b><p>Your saved load estimates will appear here.</p></div><Button onClick={() => setView('estimate')}><Plus size={16}/> New estimate</Button></div>}
         </section>
-        <section className="premiumStrip"><div className="premiumIcon"><Crown size={20}/></div><div><b>Unlock advanced solar recommendations</b><p>System sizing, lithium battery planning and professional reports.</p></div><span className="premiumPrice">₦5,000<small>/mo</small></span></section>
+        <section className="premiumStrip">
+          <div className="premiumIcon"><Crown size={20}/></div>
+          <div><b>Advanced solar recommendations</b><p>System sizing, lithium battery planning and professional reports.</p></div>
+          {subscriptionEntitlements?.premium
+            ? <Button onClick={openAdvancedSizing}>Open advanced sizing <ArrowUpRight size={15}/></Button>
+            : <Button disabled={!subscriptionEntitlements || subscriptionLoadFailed} onClick={openAdvancedSizing}>
+                {subscriptionEntitlements ? 'Unlock Premium' : subscriptionLoadFailed ? 'Access unavailable' : 'Checking access…'}
+              </Button>}
+        </section>
       </>}
 
       {view === 'projects' && <>
@@ -673,7 +702,19 @@ function BorexApp() {
             <div className="panelHead"><div><div className="eyebrow">APPLIANCE INVENTORY</div><h2>Connected loads</h2></div><Button onClick={() => setShowPresets(v => !v)}><Plus size={16}/> Add appliance</Button></div>
             {showPresets && <div className="cataloguePanel">
               <div className="searchBox catalogueSearch"><Search size={18}/><input value={catalogueSearch} onChange={e => setCatalogueSearch(e.target.value)} placeholder="Search appliance name, category, alias or model"/></div>
-              <div className="categoryFilters"><button className={catalogueCategory === 'All' ? 'categoryActive' : ''} onClick={() => setCatalogueCategory('All')}>All</button>{catalogueCategories.map(category => <button key={category} className={catalogueCategory === category ? 'categoryActive' : ''} onClick={() => setCatalogueCategory(category)}>{category}</button>)}</div>
+              <label className="catalogueCategorySelect">
+                CATEGORY
+                <select
+                  className="categorySelect"
+                  value={catalogueCategory}
+                  onChange={(event) => setCatalogueCategory(event.target.value)}
+                >
+                  <option value="All">All categories</option>
+                  {catalogueCategories.map((category) => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </select>
+              </label>
               <div className="presetGrid">{filteredCatalogue.map(appliance => <button key={appliance.id} onClick={() => addLoad(appliance.name, appliance.category, appliance.defaultWattageW, appliance.startingMultiplier ?? 1)}><span>{appliance.name}<small>{appliance.category} · {appliance.status === 'provisional' ? 'Suggested, provisional' : 'Suggested'}</small></span><b>{appliance.defaultWattageW} W</b></button>)}</div>
               {!filteredCatalogue.length && <p className="mutedText">No catalogue appliances match this search.</p>}
               <div className="customEntry"><input value={customName} onChange={e => setCustomName(e.target.value)} placeholder="Custom appliance name"/><select className="categorySelect" value={customCategory} onChange={e => setCustomCategory(e.target.value)}>{catalogueCategories.map(category => <option key={category}>{category}</option>)}</select><input type="number" value={customWatts} onChange={e => setCustomWatts(e.target.value)} placeholder="Wattage"/><Button onClick={() => { const w = Number(customWatts); if (customName.trim() && w > 0) { addLoad(customName.trim(), customCategory, w, 1); setCustomName(''); setCustomWatts(''); } }}>Add custom</Button></div>
@@ -710,7 +751,14 @@ function BorexApp() {
           </section>
           <aside className="sideStack">
             <Suspense fallback={<p className="muted">Loading advanced sizing...</p>}>
-              <AdvancedSizingPanel loads={loads} projectId={editingProject?.serverId} projectName={client}/>
+              <AdvancedSizingPanel
+                loads={loads}
+                projectId={editingProject?.serverId}
+                projectName={client}
+                premiumAccess={subscriptionEntitlements?.premium ?? null}
+                onStartTrial={() => { void startTrial(); }}
+                onUpgrade={() => { void startPremiumPayment(); }}
+              />
             </Suspense>
             <section className="resultCard"><div className="eyebrow">LIVE CALCULATION</div><h2>Load summary</h2><Result label="Connected load" value={`${fmt(totals.connected)} W`}/><Result label="Daily energy" value={`${fmt(totals.daily, 2)} kWh`}/><Result label="Daytime energy" value={`${fmt(totals.dayEnergy, 2)} kWh`}/><Result label="Nighttime energy" value={`${fmt(totals.nightEnergy, 2)} kWh`}/><Result label="Simultaneous load" value={`${fmt(totals.simultaneous)} W`}/><Result label="Starting/surge estimate" value={`${fmt(totals.peak)} W`}/><Button className="saveButton" onClick={saveProject}><Check size={16}/> Save estimate</Button></section>
           </aside>
@@ -719,36 +767,38 @@ function BorexApp() {
 
       {view === 'tools' && <>
         <section className="pageHeading"><div className="eyebrow">REFERENCE CENTER</div><h1>Solar tools</h1><p>Practical information for planning a reliable solar installation.</p></section>
-        <div className="toolGrid">
-          <Tool icon={<Sun size={22}/>} title="Peak sun hours" body="Solar array output depends on the site's average peak sun hours. Use a location-appropriate value rather than assuming every Nigerian location receives identical sunlight." tag="Design input"/>
-          <Tool icon={<BatteryCharging size={22}/>} title="Lithium battery basics" body="Size usable energy around the required backup duration, battery depth of discharge, inverter efficiency and the loads expected during backup." tag="System guidance"/>
-          <Tool icon={<Bolt size={22}/>} title="Starting surge" body="Motors and compressors can draw higher power during startup. Keep surge demand separate from daily energy consumption when checking inverter suitability." tag="Load planning"/>
-          <Tool icon={<ShieldCheck size={22}/>} title="Installation safety" body="Confirm cable sizing, overcurrent protection, earthing, isolation, polarity and manufacturer limits with a qualified solar/electrical professional." tag="Safety reference"/>
-        </div>
+        <SolarTools />
       </>}
 
       {view === 'settings' && <>
         <section className="pageHeading"><div className="eyebrow">ACCOUNT</div><h1>Settings</h1><p>Manage your account and Borex workspace.</p></section>
         <div className="settingsGrid">
+          <ProfileSettings user={user!} onPhotoUrlChange={setProfilePhotoUrl}/>
           <section className="panel settingsSection">
-            <h2>Account &amp; Profile</h2>
-            <div className="profileCard"><div className="profileAvatar">{user?.name.charAt(0).toUpperCase()}</div><div><h2>{user?.name}</h2><p>{user?.email}</p></div></div>
-            <label className="fieldLabel">DISPLAY NAME<input value={profileName} onChange={e => setProfileName(e.target.value)} maxLength={80}/></label>
-            <Button onClick={() => { void updateProfile(profileName).then(() => setNotice('Profile updated.')).catch(() => setNotice('Profile update failed.')); }}>Update profile</Button>
-            <p>{historyCount} server-saved calculation snapshots.</p>
-          </section>
-          <section className="panel settingsSection">
-            <h2>Appearance</h2>
-            <label className="toggleRow"><span><b>Reduce motion</b><small>Minimize interface animations</small></span><input type="checkbox" checked={reduceMotion} onChange={e => setReduceMotion(e.target.checked)}/></label>
-          </section>
-          <section className="panel settingsSection">
-            <h2>Preferences</h2>
-            <p>Device timezone: <b>{deviceTimezone}</b></p>
+            <h2>Account information</h2>
+            <div className="accountInformation">
+              <AccountInfo label="Email address" value={user?.email ?? ''}/>
+              <AccountInfo label="Member since" value={user?.createdAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(user.createdAt)) : 'Unavailable'}/>
+              <AccountInfo label="Access role" value={subscriptionEntitlements?.role?.replaceAll('_', ' ') ?? 'Checking…'}/>
+              <AccountInfo label="Server-saved calculations" value={String(historyCount)}/>
+              <AccountInfo label="Device timezone" value={deviceTimezone}/>
+            </div>
             <p>Greeting and date values follow this device's local timezone.</p>
-          </section>
-          <section className="panel settingsSection">
-            <h2>Notifications</h2>
-            <p>No notification delivery channels are configured for this account.</p>
+            <label className="toggleRow accountMotionSetting">
+              <span><b>Reduce motion</b><small>Minimize interface animations</small></span>
+              <input
+                type="checkbox"
+                checked={reduceMotion}
+                onChange={(event) => setReduceMotion(event.target.checked)}
+              />
+            </label>
+            <p>Remove this device's local project and appliance cache. Server account data remains intact.</p>
+            <Button onClick={() => {
+              localStorage.removeItem(scopedLoadKey);
+              localStorage.removeItem(scopedProjectKey);
+              setNotice('Local cache cleared.');
+            }}>Clear local cache</Button>
+            <Button onClick={() => setView('legal')}>Privacy, Terms &amp; Billing</Button>
           </section>
           <section className="panel settingsSection">
             <h2>Subscription &amp; Billing</h2>
@@ -768,25 +818,18 @@ function BorexApp() {
             </div>
           </section>
           <section className="panel settingsSection">
-            <h2>Security &amp; Privacy</h2>
-            <p>Sign out of this device. Existing refresh sessions remain until they expire.</p>
+            <h2>Security</h2>
+            <p>Your password and active sessions are protected by Borex authentication.</p>
+            <p>To reset your password, use the account recovery flow from the sign-in screen.</p>
+          </section>
+          <section className="panel settingsSection">
+            <h2>Logout</h2>
+            <p>Sign out of this device. Other active sessions remain until they expire.</p>
             <Button onClick={() => { void logout().catch(() => setNotice('Logout failed.')); }}>Logout</Button>
           </section>
-          <section className="panel settingsSection">
-            <h2>Data &amp; Storage</h2>
-            <p>Remove this device's local project and appliance cache. Account data remains on the server.</p>
-            <Button onClick={() => {
-              localStorage.removeItem(scopedLoadKey);
-              localStorage.removeItem(scopedProjectKey);
-              setNotice('Local cache cleared.');
-            }}>Clear local cache</Button>
-          </section>
-          <section className="panel settingsSection">
-            <h2>Help &amp; About</h2>
-            <p>Borex · Pre-Phase 3 product improvements</p>
-            <p>Calculation methodology: 1.0.0</p>
-            <Button onClick={() => setView('legal')}>Privacy, Terms &amp; Billing</Button>
-          </section>
+          {subscriptionEntitlements?.role === 'SUPER_ADMIN' && (
+            <InternalAccessPanel request={request}/>
+          )}
         </div>
       </>}
 
@@ -816,8 +859,8 @@ function BorexApp() {
   </main>;
 }
 
-function Button({ children, onClick, className = '' }: { children: ReactNode; onClick: () => void; className?: string }) {
-  return <button className={`primaryButton ${className}`} onClick={onClick}>{children}</button>;
+function Button({ children, onClick, className = '', disabled = false }: { children: ReactNode; onClick: () => void; className?: string; disabled?: boolean }) {
+  return <button className={`primaryButton ${className}`} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 function Quick({ icon, title, sub, onClick }: { icon: ReactNode; title: string; sub: string; onClick: () => void }) {
   return <button className="quickCard" onClick={onClick}><span className="quickIcon">{icon}</span><b>{title}</b><small>{sub}</small><ChevronRight size={17}/></button>;
@@ -832,8 +875,13 @@ function Result({ label, value }: { label: string; value: string }) { return <di
 function Field({ label, suffix, value, set }: { label: string; suffix: string; value: string; set: (v: string) => void }) {
   return <label className="fieldLabel">{label}<span>{suffix}</span><input type="number" min="0" value={value} onChange={e => set(e.target.value)}/></label>;
 }
-function Tool({ icon, title, body, tag }: { icon: ReactNode; title: string; body: string; tag: string }) {
-  return <article className="toolCard"><span className="quickIcon">{icon}</span><h3>{title}</h3><p>{body}</p><span className="toolTag">{tag}</span></article>;
+function AccountInfo({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="accountInfoRow">
+      <span>{label}</span>
+      <b>{value}</b>
+    </div>
+  );
 }
 
 function loadsFromCalculation(calculation: ServerCalculation): Load[] {

@@ -36,4 +36,5 @@ export interface SubscriptionEntitlements {
   status: SubscriptionStatusResponse;
   premium: boolean;
   features: string[];
+  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN' | 'DEVELOPER' | 'INTERNAL_TESTER';
 }
