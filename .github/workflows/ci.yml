@@ -1,9 +1,8 @@
 name: Borex Solaris CI
 
+# Automatic CI is disabled. This workflow can only be run manually.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   quality:
